@@ -49,6 +49,7 @@ Standardablauf:
 Alternativablauf:
 - Nach der Rückmeldung kann die Aufgabe erneut versucht oder eine neue Aufgabe angefordert werden. Der Lösungsweg kann auch nach einer richtigen Antwort angezeigt werden.
 - Bei ungültiger Eingabe (zum Beispiel Text statt Zahl) erscheint eine verständliche Meldung. Die Eingabe wird korrigiert.
+- Ist die Aufgabe ungültig (zum Beispiel nach einer veränderten Aufgabenkennung), erscheint die Meldung „Die Aufgabe ist ungültig. Bitte eine neue Aufgabe erzeugen.“ und eine neue Aufgabe wird angezeigt.
 
 Nachbedingung: Die Nutzerin oder der Nutzer kennt das Ergebnis und kann den Lösungsweg nachvollziehen.
 
