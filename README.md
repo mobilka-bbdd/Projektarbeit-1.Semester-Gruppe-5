@@ -61,8 +61,7 @@ Zusätzlich wird die Seilreibung nach Euler-Eytelwein behandelt.
 - [Schwerpunkt zusammengesetzter Flächen](Notizen/Schwerpunkt%20zusammengesetzter%20Flächen.md)
 - [Haftung und Reibung](Notizen/Haftung%20und%20Reibung.md)
 - [Materialien und Aufgabenstellung](Ressourcen/Ressourcen.md)
-- [Konzept](docs/Konzept.md)
-- [Ablauf](docs/Ablauf.md)
+- [Dokumentation](docs/Dokumentation.md)
 - [Datenformat](Notizen/Datenformat.md)
 
 ***4 Geplanter Funktionsumfang:***\
