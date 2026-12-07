@@ -62,6 +62,7 @@ Zusätzlich wird die Seilreibung nach Euler-Eytelwein behandelt.
 - [Haftung und Reibung](Notizen/Haftung%20und%20Reibung.md)
 - [Materialien und Aufgabenstellung](Ressourcen/Ressourcen.md)
 - [Konzept, Use Case und User Flow](docs/Konzept,%20Use%20Case%20und%20User%20Flow.md)
+- [Datenformat](Notizen/Datenformat.md)
 
 ***4 Geplanter Funktionsumfang:***\
 **Alle drei Themen:**
