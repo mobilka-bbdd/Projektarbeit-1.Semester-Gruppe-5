@@ -1,7 +1,7 @@
 # Datenformat zwischen Oberfläche und Rechenmodulen
 
-Stand: 07.12.2026 · Version: 0.3.6 · Status: Vereinbart
-Beide Teammitglieder haben Version 0.3.6 zugestimmt.
+Stand: 09.12.2026 · Version: 0.3.7 · Status: Vereinbart
+Beide Teammitglieder haben Version 0.3.7 zugestimmt.
 Das Dokument beschreibt geplante Schnittstellen, nicht den aktuellen Stand der Umsetzung.
 
 ## 1 Zweck und Grundsätze
@@ -21,12 +21,12 @@ Oberfläche (Flask) und Rechenmodule (`themen/`) werden von verschiedenen Person
 
 ## 2 Zuständigkeiten
 
-| Bereich                                                        | Zuständig                                                                                             |
-| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Themenmodule in `themen/` und `hilfen.py`                      | Maksym Afonin (mobilka-bbdd)                                                                          |
-| Oberfläche: `app.py`, Vorlagen, Formulare, Landingpage, Grafik | Mykyta Hurin (ggyyrrkkaa)                                                                             |
-| `EINGABEFELDER`                                                | Das Modul beschreibt seine Felder, die Oberfläche rendert sie. Änderungen werden vorher abgesprochen. |
-| `test_themen.py`                                               | Maksym Afonin (mobilka-bbdd)                                                                          |
+| Bereich | Zuständig |
+|---|---|
+| Themenmodule in `themen/` und `hilfen.py` | Maksym Afonin (mobilka-bbdd) |
+| Oberfläche: `app.py`, Vorlagen, Formulare, Landingpage, Grafik | Mykyta Hurin (ggyyrrkkaa) |
+| `EINGABEFELDER` | Das Modul beschreibt seine Felder, die Oberfläche rendert sie. Änderungen werden vorher abgesprochen. |
+| `test_themen.py` | Maksym Afonin |
 
 Beide Teammitglieder committen mit eigenem GitHub-Account.
 
@@ -135,7 +135,7 @@ Akzeptiert werden `int`, `float` (kein `bool`) und Text wie `"0,71"`, `"0.71"`, 
 - `"1,234"` und `"1.234"` bedeuten beide 1,234. Mehrere Trennzeichen (z. B. `"1.234,5"`, `"1,234.56"`, `"1,2,3"`) sind ungültig. Es gibt keine Tausendertrennzeichen.
 - Wissenschaftliche Schreibweise (`"1e3"`, `"1e-3"`), Unterstriche (`"1_000"`), innere Leerzeichen und Einheiten sind in Eingabetexten nicht erlaubt. Das Textformat wird vor der Umwandlung mit `float()` geprüft.
 - Als Minuszeichen gilt nur das gewöhnliche `-`. Das typografische Minus „−“ (U+2212) ist ungültig und erhält eine eigene Meldung, die das gewöhnliche Minuszeichen nennt.
-- Sieht der Text wie eine Zahl mit angehängter Einheit aus (z. B. „5 kN“, „2,5m“, „3 kN/m“), weist die Meldung darauf hin, dass die Einheit bereits neben dem Feld steht. Alle anderen ungültigen Texte (z. B. „abc“, „1 000“, „1e3“) erhalten nur die allgemeine Meldung „keine gültige Zahl“ mit Beispiel.
+- Sieht der Text wie eine Zahl mit angehängter Einheit aus (z. B. „5 kN“, „2,5m“, „3 kN/m“, „25°“, „5 %“), weist die Meldung darauf hin, dass die Einheit bereits neben dem Feld steht. Dafür muss der Text mit einer Ziffer beginnen, danach Buchstaben, `°` oder `%` enthalten und nach dem ersten solchen Zeichen keine Ziffer mehr. Alle anderen ungültigen Texte (z. B. „abc“, „1 000“, „1e3“) erhalten nur die allgemeine Meldung „keine gültige Zahl“ mit Beispiel.
 - Leere Werte, `None`, `bool`, `NaN` und Unendlich sind ungültig. Auch nach der Umwandlung muss das Ergebnis endlich sein.
 - Pflichtfelder dürfen nicht fehlen; unbekannte Schlüssel, Aufgabentypen und Auswahlwerte ergeben einen Fehler.
 
@@ -511,18 +511,18 @@ THEMEN = {
 
 ## 10 Entscheidungen und offene Punkte
 
-### 10.1 Vereinbart am 01.12.2026 und 07.12.2026
+### 10.1 Vereinbart am 01.12.2026, 07.12.2026 und 09.12.2026
 
-| Punkt                             | Entscheidung                                                                                                                             |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Zustimmung                        | Beide Teammitglieder stimmen Version 0.3 zu (01.12.2026) und den Änderungen bis Version 0.3.6 (07.12.2026).                              |
-| Aufgabenteilung                   | Die Themenmodule in `themen/` und `hilfen.py` schreibt Maksym Afonin. Die Oberfläche (`app.py`, Vorlagen, Grafik) schreibt Mykyta Hurin. |
-| Zuständigkeit für `EINGABEFELDER` | Das Modul beschreibt seine Felder, die Oberfläche rendert sie. Änderungen werden vorher abgesprochen.                                    |
-| Framework                         | Flask                                                                                                                                    |
-| Fehlerformat                      | Liste von Objekten mit `feld` und `text`                                                                                                 |
-| Grafik                            | matplotlib. Die Figur wird mit `Figure` erstellt, nicht mit `pyplot`. Die Zeichenfunktion gehört zur Oberfläche, nicht zu `themen/`.     |
-| Übungsgenerator                   | Version 1 erzeugt nur die einfache Aufgabenart (eine Einzellast, kein Kragarm). Weitere Aufgabenarten folgen später.                     |
-| Antworttoleranz                   | 1 % relativ (`rel_tol = 0.01`), 0,01 kN absolut (`abs_tol = 0.01`)                                                                       |
+| Punkt | Entscheidung |
+|---|---|
+| Zustimmung | Beide Teammitglieder stimmen Version 0.3 zu (01.12.2026), den Änderungen bis Version 0.3.6 (07.12.2026) und Version 0.3.7 (09.12.2026) zu. |
+| Aufgabenteilung | Die Themenmodule in `themen/` und `hilfen.py` schreibt Maksym Afonin. Die Oberfläche (`app.py`, Vorlagen, Grafik) schreibt das zweite Teammitglied. |
+| Zuständigkeit für `EINGABEFELDER` | Das Modul beschreibt seine Felder, die Oberfläche rendert sie. Änderungen werden vorher abgesprochen. |
+| Framework | Flask |
+| Fehlerformat | Liste von Objekten mit `feld` und `text` |
+| Grafik | matplotlib. Die Figur wird mit `Figure` erstellt, nicht mit `pyplot`. Die Zeichenfunktion gehört zur Oberfläche, nicht zu `themen/`. |
+| Übungsgenerator | Version 1 erzeugt nur die einfache Aufgabenart (eine Einzellast, kein Kragarm). Weitere Aufgabenarten folgen später. |
+| Antworttoleranz | 1 % relativ (`rel_tol = 0.01`), 0,01 kN absolut (`abs_tol = 0.01`) |
 
 ### 10.2 Noch offen
 
@@ -539,7 +539,7 @@ Nicht Teil dieses Dokuments: Konzept, Wireframes, Landingpage, README, Usability
 - Verglichen wird `wert` mit dem Sollwert. Ausgegeben werden Soll, Ist und Abweichung.
 - Je Thema mindestens zwei Fälle: eine Handrechnung und ein Beispiel aus Vorlesung oder Lehrbuch mit Quelle.
 - Zusätzlich: beide Teilaufgaben der Reibung, Träger mit und ohne Kragarm, jede Figurart mit Aussparung, Zahlen mit Punkt und Komma, fehlerhafte Eingaben (leer, Text, negativ, fehlende Felder), Dreieck auf einer Geraden, Grenzfall der Haftung, Seilfaktor 1.
-- Zahlenformat: `"1,234"` und `"1.234"` ergeben 1,234. `"0,5"`, `"0.5"` und `"5"` sind gültig. `".5"`, `",5"`, `"5."`, `"5,"`, `"1.234,5"`, `"1,234.56"`, `"1,2,3"`, `"1_000"`, `"1e3"`, `"1e-3"`, `"5 kN"` und `"−5"` (U+2212) ergeben einen Eingabefehler. Der Wortlaut der Meldung wird nur dort getestet, wo er eine Korrekturhilfe enthält: `.5` („0,5 statt ,5“), `5 kN` („neben dem Feld“), `−5` („Minuszeichen“). `"1 000"`, `"abc"` und `"1e3"` erhalten keinen Hinweis auf die Einheit.
+- Zahlenformat: `"1,234"` und `"1.234"` ergeben 1,234. `"0,5"`, `"0.5"` und `"5"` sind gültig. `".5"`, `",5"`, `"5."`, `"5,"`, `"1.234,5"`, `"1,234.56"`, `"1,2,3"`, `"1_000"`, `"1e3"`, `"1e-3"`, `"5 kN"`, `"25°"`, `"5 %"` und `"−5"` (U+2212) ergeben einen Eingabefehler. Der Wortlaut der Meldung wird nur dort getestet, wo er eine Korrekturhilfe enthält: `.5` („0,5 statt ,5“), `−5` („Minuszeichen“) und der Hinweis „neben dem Feld“ bei `5 kN`, `2,5m`, `-5 kN`, `3 kN/m`, `25°` und `5 %`. `"1 000"`, `"abc"`, `"1e3"`, `"- 5"` und `"5 ,5"` erhalten nur die allgemeine Meldung ohne Hinweis auf die Einheit.
 - Anzeige: Halbwerte werden aufgerundet (`0,125` → „0,13“, `2,675` → „2,68“, `-0,125` → „-0,13“); `-0,001` ergibt „0,00“; Winkel „25,0°“ ohne Leerzeichen, andere Einheiten mit Leerzeichen; `inf` und `nan` ergeben „–“; sehr große Werte (z. B. `1e200`) lösen keine Ausnahme aus.
 - Schwerpunkt: Bei einer Aussparung mit `flaeche = -2 m²` und `x_s = -3 m` steht `a_mal_x = +6 m³` in `extra["tabelle"]`.
 - Reibung: `fazit` bei Haftung, Gleiten und Grenzfall; kein doppelter Hinweis beim Grenzfall.
@@ -558,6 +558,11 @@ Die für die Oberfläche zuständige Person prüft diese Fälle manuell. Dafür 
 - [ ] Den Grenzfall der Haftung berechnen: Die Meldung erscheint genau einmal, in `fazit`.
 
 ## 12 Änderungen
+
+### Version 0.3.7 gegenüber 0.3.6
+
+- Beispiele für den Hinweis auf die Einheit neben dem Feld um „25°“ und „5 %“ ergänzt (Regel in Abschnitt 6.1 präzisiert); Testfälle in Abschnitt 11.1 entsprechend ergänzt. Das Verhalten entspricht dem vorhandenen Code in `hilfen.py`.
+- Zustimmung beider Teammitglieder zu Version 0.3.7 in Abschnitt 10.1 festgehalten.
 
 ### Version 0.3.6 gegenüber 0.3.5
 
