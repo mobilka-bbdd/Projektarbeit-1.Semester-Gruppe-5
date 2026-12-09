@@ -109,9 +109,18 @@ ERKLAERUNGEN = [
 ERLAUBTE_SCHLUESSEL = ["laenge", "lager_a", "lager_b",
                        "einzellasten", "streckenlasten"]
 
-# Ab diesem Wert gilt eine Auflagerkraft als negativ (Rundungsrauschen
-# wie -1e-16 soll keine Warnung auslösen)
-NEGATIV_GRENZE = -1e-9
+# Eine Auflagerkraft gilt erst als negativ, wenn sie kleiner ist als
+# -NEGATIV_GRENZE mal die Summe der Beträge aller Lasten (mindestens 1 kN).
+# So löst Rundungsrauschen, das mit der Größe der Lasten wächst, keine
+# Warnung aus.
+NEGATIV_GRENZE = 1e-9
+
+# Kleinster erlaubter Abstand zwischen Lager A und Lager B als Anteil der
+# Trägerlänge (0,5 %). Liegen die Lager fast übereinander, wird durch eine
+# sehr kleine Zahl geteilt und die Auflagerkräfte werden unsinnig groß.
+# Die Toleranz (relativ, 1e-9) fängt Rundungsreste ab.
+MIN_LAGERABSTAND_ANTEIL = 0.005
+LAGERABSTAND_TOLERANZ = 1e-9
 
 # Grenzen für Übungsaufgaben (Datenformat, Abschnitt 7.1)
 UEBUNG_LAENGE_MIN = 4        # m
@@ -137,14 +146,26 @@ def berechne_angriffspunkt(von, bis):
 def berechne_summe_kraefte(lasten):
     # Summe aller Lasten (Ersatzkräfte und Einzelkräfte) in kN
     summe = 0.0
+    # Ersatzkräfte aller Lasten addieren
     for last in lasten:
         summe += last.ersatzkraft()
+    return summe
+
+
+def berechne_summe_betraege(lasten):
+    # Summe der Beträge aller Lasten in kN. Sie gibt die Größenordnung der
+    # Rechnung an (für die Schwelle der Warnung bei negativen Reaktionen).
+    summe = 0.0
+    # Beträge der Ersatzkräfte addieren
+    for last in lasten:
+        summe += abs(last.ersatzkraft())
     return summe
 
 
 def berechne_moment_um_a(lasten, lager_a):
     # Moment aller Lasten um das Lager A: Summe aus F · (x - x_A) in kNm
     moment = 0.0
+    # Moment jeder Last um Lager A addieren: Kraft mal Hebelarm
     for last in lasten:
         hebelarm = last.angriffspunkt() - lager_a
         moment += last.ersatzkraft() * hebelarm
@@ -186,6 +207,7 @@ class Einzellast:
         return self.kraft
 
     def angriffspunkt(self):
+        # Angriffspunkt der Einzellast: ihre Position in m
         return self.position
 
 
@@ -197,9 +219,11 @@ class Streckenlast:
         self.bis = bis              # in m
 
     def ersatzkraft(self):
+        # Ersatzkraft der Streckenlast in kN: Q = q · (bis - von)
         return berechne_ersatzkraft(self.q, self.von, self.bis)
 
     def angriffspunkt(self):
+        # Angriffspunkt der Ersatzkraft: Mitte des belasteten Bereichs in m
         return berechne_angriffspunkt(self.von, self.bis)
 
 
@@ -251,6 +275,7 @@ def pruefe_eingabe_bd1(daten):
     # Beide Lager müssen auf dem Träger liegen: 0 <= Position <= Länge
     lager_liste = [("lager_a", "Lager A", lager_a),
                    ("lager_b", "Lager B", lager_b)]
+    # Beide Lager prüfen: Position vorhanden, nicht negativ, auf dem Träger
     for feld, bezeichnung, position in lager_liste:
         if position is None:
             continue
@@ -267,17 +292,30 @@ def pruefe_eingabe_bd1(daten):
         fehlerliste.append(fehler_eintrag(
             "lager_b", "Lager A muss links von Lager B liegen "
                        "(die Position von A muss kleiner sein als die von B)."))
+    # Lager dürfen nicht fast übereinander liegen
+    elif (lager_a is not None and lager_b is not None and
+          laenge_gueltig is not None):
+        mindestabstand = MIN_LAGERABSTAND_ANTEIL * laenge_gueltig
+        if lager_b - lager_a < mindestabstand * (1 - LAGERABSTAND_TOLERANZ):
+            fehlerliste.append(fehler_eintrag(
+                "lager_b",
+                "Die Lager A und B liegen zu nah beieinander "
+                f"(Mindestabstand bei {formatiere_kurz(laenge_gueltig)} m "
+                f"Trägerlänge: {formatiere_kurz(mindestabstand)} m, "
+                "das sind 0,5 % der Länge)."))
 
     # Lastlisten einlesen und prüfen
     einzellasten = _lese_lasten(
         daten, "einzellasten", "Einzellast",
         [("kraft", "Kraft"), ("position", "Position")], fehlerliste)
+    # Jede Einzellast prüfen
     for i, werte in enumerate(einzellasten):
         _pruefe_einzellast(werte, i, laenge_gueltig, fehlerliste)
 
     streckenlasten = _lese_lasten(
         daten, "streckenlasten", "Streckenlast",
         [("q", "Last q"), ("von", "Anfang"), ("bis", "Ende")], fehlerliste)
+    # Jede Streckenlast prüfen
     for i, werte in enumerate(streckenlasten):
         _pruefe_streckenlast(werte, i, laenge_gueltig, fehlerliste)
 
@@ -309,6 +347,7 @@ def _lese_lasten(daten, schluessel, singular, felder, fehlerliste):
         return []
 
     feldnamen = []
+    # Namen der erwarteten Felder sammeln
     for feldname, bezeichnung in felder:
         feldnamen.append(feldname)
 
@@ -396,10 +435,12 @@ def _berechne(daten):
     # Rechenweg verwenden beide diese Funktion, damit die Formeln nur
     # einmal im Code stehen.
     einzellasten = []
+    # Einzellasten als Objekte anlegen
     for eintrag in daten["einzellasten"]:
         einzellasten.append(Einzellast(eintrag["kraft"], eintrag["position"]))
 
     streckenlasten = []
+    # Streckenlasten als Objekte anlegen
     for eintrag in daten["streckenlasten"]:
         streckenlasten.append(
             Streckenlast(eintrag["q"], eintrag["von"], eintrag["bis"]))
@@ -409,6 +450,7 @@ def _berechne(daten):
     lager_b = daten["lager_b"]
 
     summe_kraefte = berechne_summe_kraefte(lasten)
+    summe_betraege = berechne_summe_betraege(lasten)
     moment_a = berechne_moment_um_a(lasten, lager_a)
     kraft_b = berechne_lager_b(moment_a, lager_a, lager_b)
     kraft_a = berechne_lager_a(summe_kraefte, kraft_b)
@@ -419,6 +461,7 @@ def _berechne(daten):
         "streckenlasten": streckenlasten,
         "lasten": lasten,
         "summe_kraefte": summe_kraefte,
+        "summe_betraege": summe_betraege,
         "moment_a": moment_a,
         "A": kraft_a,
         "B": kraft_b,
@@ -436,10 +479,12 @@ def _rechne(daten):
 
     # Alle Zwischen- und Endwerte müssen endliche Zahlen sein. Bei extrem
     # großen Eingaben kann ein Wert zu groß werden (Überlauf).
-    zu_pruefen = [rechnung["summe_kraefte"], rechnung["moment_a"],
-                  rechnung["A"], rechnung["B"]]
+    zu_pruefen = [rechnung["summe_kraefte"], rechnung["summe_betraege"],
+                  rechnung["moment_a"], rechnung["A"], rechnung["B"]]
+    # Ersatzkräfte der Streckenlasten ebenfalls auf Überlauf prüfen
     for last in rechnung["streckenlasten"]:
         zu_pruefen.append(last.ersatzkraft())
+    # Jeder berechnete Wert muss endlich sein
     for wert in zu_pruefen:
         if not math.isfinite(wert):
             return None, fehler_antwort([fehler_eintrag(
@@ -448,11 +493,14 @@ def _rechne(daten):
     return rechnung, None
 
 
-def _baue_hinweise(kraft_a, kraft_b):
+def _baue_hinweise(kraft_a, kraft_b, summe_betraege):
     # Warnungen, die die Berechnung nicht verhindern (negative Auflagerkraft)
     hinweise = []
+    # Schwelle: relativ zur Größe der Lasten, mindestens 1 kN
+    schwelle = -NEGATIV_GRENZE * max(1.0, summe_betraege)
+    # Warnung für jede deutlich negative Auflagerkraft
     for name, wert in [("A", kraft_a), ("B", kraft_b)]:
-        if wert < NEGATIV_GRENZE:
+        if wert < schwelle:
             hinweise.append(
                 f"Die Auflagerkraft {name} ist negativ (sie zeigt nach "
                 "unten). Bei einem nicht zugfesten Lager wäre Abheben "
@@ -476,6 +524,7 @@ def ermittle_ergebnis_bd1(daten):
 
     # Zusatzdaten für die Systemskizze (zeichnet die Oberfläche)
     ersatzkraefte = []
+    # Ersatzkräfte der Streckenlasten für die Skizze sammeln
     for last in rechnung["streckenlasten"]:
         ersatzkraefte.append({
             "q": last.q,
@@ -496,7 +545,8 @@ def ermittle_ergebnis_bd1(daten):
         "daten": sauber,
         "ergebnisse": ergebnisse,
         "extra": extra,
-        "hinweise": _baue_hinweise(rechnung["A"], rechnung["B"]),
+        "hinweise": _baue_hinweise(rechnung["A"], rechnung["B"],
+                                   rechnung["summe_betraege"]),
     }
 
 
@@ -563,6 +613,7 @@ def ermittle_rechenweg_bd1(daten):
         moment_einsetzen = "M_A = 0 kNm (keine Lasten vorhanden)"
     else:
         terme = []
+        # Moment jeder Last als Term aufschreiben
         for last in rechnung["lasten"]:
             kraft_text = _klammer(_wert_text(last.ersatzkraft(), "kN"))
             hebelarm = (f"({_wert_text(last.angriffspunkt(), 'm')} - "
@@ -594,6 +645,7 @@ def ermittle_rechenweg_bd1(daten):
         summe_text = "0 kN"
     else:
         summanden = []
+        # Ersatzkräfte aller Lasten als Summanden aufschreiben
         for last in rechnung["lasten"]:
             summanden.append(_klammer(_wert_text(last.ersatzkraft(), "kN")))
         summe_text = " + ".join(summanden)
@@ -648,7 +700,8 @@ def erstelle_uebung_bd1(seed=None):
     return {
         "seed": seed,
         "daten": daten,
-        "aufgabe": "Berechne die Auflagerkräfte A und B.",
+        "aufgabe": ("Berechne die Auflagerkräfte A und B in kN "
+                    "(auf zwei Nachkommastellen gerundet)."),
         "gesucht": [{"name": "A", "einheit": "kN"},
                     {"name": "B", "einheit": "kN"}],
     }
@@ -668,6 +721,7 @@ def pruefe_antwort_bd1(seed, antwort, rel_tol=0.01, abs_tol=0.01):
     uebung = erstelle_uebung_bd1(seed)
     ergebnis = ermittle_ergebnis_bd1(uebung["daten"])
     soll = {}
+    # Sollwerte nach Namen ablegen
     for eintrag in ergebnis["ergebnisse"]:
         soll[eintrag["name"]] = eintrag["wert"]
 
@@ -679,6 +733,7 @@ def pruefe_antwort_bd1(seed, antwort, rel_tol=0.01, abs_tol=0.01):
     fehlerliste = []
     ist = {}
     namen = []
+    # Jede gesuchte Antwort in eine Zahl umwandeln
     for gesucht in uebung["gesucht"]:
         name = gesucht["name"]
         namen.append(name)
@@ -695,6 +750,7 @@ def pruefe_antwort_bd1(seed, antwort, rel_tol=0.01, abs_tol=0.01):
     einzeln = {}
     saetze = []
     alle_richtig = True
+    # Jede Antwort mit dem Sollwert vergleichen
     for name in namen:
         richtig = ist_im_toleranzbereich(ist[name], soll[name],
                                          rel_tol, abs_tol)

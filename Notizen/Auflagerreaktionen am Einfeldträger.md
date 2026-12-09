@@ -1,9 +1,11 @@
-## Auflagerreationen am Einfeldträger
+# Auflagerreaktionen am Einfeldträger
 
-***Rolle im Projekt:***\
+## 1. Rolle im Projekt
+
 Dieses Thema wird als Hauptthema vollständig ausgearbeitet.
 
-***Beschreibung un Ziele:***\
+## 2. Beschreibung und Ziel
+
 Der Rechner soll die Auflagerreaktionen eines statisch bestimmten
 Einfeldträgers mit und ohne Kragarm bestimmen.
 
@@ -12,7 +14,8 @@ beliebiger Lage auf dem Träger. Neben den Ergebnissen wird der
 Rechenweg schrittweise dargestellt, damit die Berechnung
 nachvollzogen und zum Lernen genutzt werden kann.
 
-***Geplannte Eingaben:***
+## 3. Geplante Eingaben
+
 - Gesamtlänge des Trägers
 - Positionen der beiden Auflager
 - Beträge und Positionen der Einzellasten
@@ -24,7 +27,8 @@ mit und ohne Kragarm.
 
 Dezimalzahlen mit Punkt und Komma werden akzeptiert.
 
-***Eigabeprüfung:***\
+## 4. Eingabeprüfung
+
 Die Anwendung prüft:
 
 - leere Eingabefelder
@@ -35,7 +39,8 @@ Die Anwendung prüft:
 
 Fehler werden verständlich erklärt, ohne dass die Anwendung abstürzt.
 
-***Ergebnisse und Rechenweg:***\
+## 5. Ergebnisse und Rechenweg
+
 Ausgegeben werden:
 
 - die Auflagerreaktionen mit Einheit und sinnvoller Rundung
@@ -44,7 +49,8 @@ Ausgegeben werden:
 - eingesetzte Zahlen und Zwischenergebnisse
 - die schrittweise Berechnung der Auflagerreaktionen
 
-***Validierung:***\
+## 6. Validierung
+
 Mindestens zwei Testfälle werden dokumentiert:
 
 1. Eine vollständige Handrechnung.
@@ -54,22 +60,28 @@ Sollwert, berechneter Istwert und Abweichung werden tabellarisch
 verglichen. Die Testfälle werden zusätzlich in [test_themen](../test_themen.py)
 ohne Benutzeroberfläche ausgeführt.
 
-***Zusätzlicher Funktionsumfang als Hauptthema:***
-1. *Dynamische Systemskizze:*
-	
-	- Die Anwendung zeigt den Träger mit seinen Auflagern, Einzellasten, Gleichstreckenlasten und Auflagerreaktionen.
-	- Die Darstellung passt sich an die eingegebenen Werte an und berücksichtigt Träger mit und ohne Kragarm.
-	
-2. *Erklärungen:*
-	
-	- Die verwendeten Begriffe und Formeln werden kurz erläutert.
-	- Die fachlichen Quellen werden angegeben.
-	
-3. *Übungsmodus:*
+## 7. Zusätzlicher Funktionsumfang als Hauptthema
 
-	- Die Anwendung erzeugt Aufgaben mit zufälligen, sinnvollen Werten.
-	- Die Nutzer geben die gesuchten Auflagerreaktionen ein.
-	- Die Antworten werden mit einer festgelegten Toleranz geprüft. Anschließend erhalten die Nutzer eine Rückmeldung und können sich auf Wunsch den vollständigen Lösungsweg anzeigen lassen.
-	
-***Quellcode:***\
+### 7.1 Dynamische Systemskizze
+
+- Die Anwendung zeigt den Träger mit seinen Auflagern, Einzellasten,
+  Gleichstreckenlasten und Auflagerreaktionen.
+- Die Darstellung passt sich an die eingegebenen Werte an und
+  berücksichtigt Träger mit und ohne Kragarm.
+
+### 7.2 Erklärungen
+
+- Die verwendeten Begriffe und Formeln werden kurz erläutert.
+- Die fachlichen Quellen werden angegeben.
+
+### 7.3 Übungsmodus
+
+- Die Anwendung erzeugt Aufgaben mit zufälligen, sinnvollen Werten.
+- Die Nutzer geben die gesuchten Auflagerreaktionen ein.
+- Die Antworten werden mit einer festgelegten Toleranz geprüft.
+  Anschließend erhalten die Nutzer eine Rückmeldung und können sich
+  auf Wunsch den vollständigen Lösungsweg anzeigen lassen.
+
+## 8. Quellcode
+
 [auflager](../themen/auflager.py)

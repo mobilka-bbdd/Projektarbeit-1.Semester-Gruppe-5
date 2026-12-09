@@ -1,6 +1,21 @@
-.DS_Store
-/.obsidian
-venv/
+# Virtuelle Umgebung (wird mit requirements.txt neu erstellt)
 .venv/
+venv/
+
+# Von Python erzeugte Dateien
 __pycache__/
 *.pyc
+
+# Testabdeckung und Testcaches
+.coverage
+htmlcov/
+.pytest_cache/
+
+# Einstellungen der Entwicklungsumgebung und von Obsidian
+.vscode/
+.idea/
+.obsidian/
+
+# Systemdateien
+.DS_Store
+Thumbs.db

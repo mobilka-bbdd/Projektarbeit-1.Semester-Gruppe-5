@@ -1,10 +1,9 @@
 # Datenformat zwischen Oberfläche und Rechenmodulen
 
-Stand: 09.12.2026 · Version: 0.3.8 · Status: Vereinbart.
-Beide Teammitglieder haben Version 0.3.7 zugestimmt. Version 0.3.8 ändert nur die Schwelle für die Gesamtfläche in Abschnitt 7.2 (zusammen mit Abschnitt 11.1 und 12). Sie wartet auf die Zustimmung von Mykyta Hurin.
+Stand: 09.12.2026 · Version: 0.3.12 · Status: Vereinbart.
 Das Dokument beschreibt geplante Schnittstellen, nicht den aktuellen Stand der Umsetzung.
 
-## 1 Zweck und Grundsätze
+## 1. Zweck und Grundsätze
 
 Oberfläche (Flask) und Rechenmodule (`themen/`) werden von verschiedenen Personen geschrieben. Dieses Dokument legt fest, was die Oberfläche an ein Modul übergibt und was das Modul zurückgibt.
 
@@ -19,7 +18,7 @@ Oberfläche (Flask) und Rechenmodule (`themen/`) werden von verschiedenen Person
 - Gemeinsame Hilfsfunktionen (Text in Zahl, Anzeige runden) stehen in `hilfen.py` im Hauptordner.
 - Feste Einheiten, Feldnamen, Toleranzen und Modellgrenzen sind Teamentscheidungen und keine Vorgabe der Aufgabenstellung.
 
-## 2 Zuständigkeiten
+## 2. Zuständigkeiten
 
 | Bereich | Zuständig |
 |---|---|
@@ -32,7 +31,7 @@ Beide Teammitglieder committen mit eigenem GitHub-Account.
 
 Die Oberfläche zeigt `fazit` an derselben Stelle oberhalb der Ergebnisse aller Themen und stellt alle Einträge aus `hinweise` als Warnungen dar. `hinweis` (Singular) in `EINGABEFELDER` ist dagegen ein optionaler Hilfetext direkt am Formularfeld. Die Oberfläche rendert `extra["tabelle"]` als Teilflächentabelle mit den Spalten „A·x_s“ und „A·y_s“ und nutzt `extra["traeger"]` und `extra["ersatzkraefte"]` für die Systemskizze.
 
-## 3 Funktionen jedes Themenmoduls
+## 3. Funktionen jedes Themenmoduls
 
 | Funktion | Aufgabe |
 |---|---|
@@ -58,7 +57,7 @@ Nur das Hauptthema hat zusätzlich `erstelle_uebung_bd1`, `pruefe_antwort_bd1` u
 
 Der Vergleich einer Antwort mit dem Sollwert (Toleranz) bleibt in Version 1 im Modul des Hauptthemas, weil nur dieses Modul ihn braucht.
 
-## 4 Rückgabeformate
+## 4. Rückgabeformate
 
 ### 4.1 Fehler
 
@@ -105,7 +104,7 @@ Bei fehlerhaften Eingaben liefern `pruefe_eingabe_bd1` und `ermittle_ergebnis_bd
 - `fazit` ist ein optionaler Text mit der Hauptaussage. Fehlt der Schlüssel oder ist er `None`, wird kein Fazit angezeigt.
 - `hinweise` enthält Warnungen, die die Berechnung nicht verhindern. Die Oberfläche zeigt alle Einträge an; bei einer leeren Liste entfällt der Warnungsblock.
 
-## 5 Rechenweg
+## 5. Rechenweg
 
 ```python
 [
@@ -124,7 +123,7 @@ Bei fehlerhaften Eingaben liefern `pruefe_eingabe_bd1` und `ermittle_ergebnis_bd
 - Bei fehlerhaften Eingaben ist die Liste leer. Die Oberfläche zeigt dann die Fehler aus `ermittle_ergebnis_bd1`.
 - Alle Themen werden gleich dargestellt.
 
-## 6 Zahlen, Einheiten, Rundung
+## 6. Zahlen, Einheiten, Rundung
 
 ### 6.1 Zahlen
 
@@ -165,7 +164,7 @@ Die Einheiten stehen als `einheit` in `EINGABEFELDER` und in `ergebnisse`. Einhe
 - Die Rundung gilt nur für `anzeige`. Berechnungen und Tests verwenden `wert`.
 - Ein gerundetes „-0,00“ wird als „0,00“ angezeigt.
 
-## 7 Themen
+## 7. Themen
 
 ### 7.1 Auflagerreaktionen (`themen/auflager.py`, Hauptthema)
 
@@ -186,6 +185,7 @@ Pflicht sind `laenge`, `lager_a` und `lager_b`. Die beiden Lastlisten dürfen fe
 Prüfungen:
 
 - `laenge > 0` und `0 <= lager_a < lager_b <= laenge`.
+- Mindestabstand der Lager: `lager_b - lager_a >= 0,005 · laenge` (0,5 % der Trägerlänge, relative Rundungstoleranz `1e-9`). Sonst entsteht ein Fehler mit `feld: "lager_b"` und dem Text „Die Lager A und B liegen zu nah beieinander (Mindestabstand bei 6 m Trägerlänge: 0,03 m, das sind 0,5 % der Länge).“ (Zahlen aus der Eingabe). Ist `laenge` ungültig, entfällt diese Prüfung. Ohne diese Grenze würde durch eine sehr kleine Zahl geteilt und die Auflagerkräfte würden unsinnig groß (z. B. etwa 10¹² kN bei 10⁻¹⁰ m Abstand). Ist `lager_a >= lager_b`, gilt weiterhin die Meldung „Lager A muss links von Lager B liegen“.
 - Einzellasten: `kraft` und `position` vorhanden, `0 <= position <= laenge`.
 - Streckenlasten: `q`, `von`, `bis` vorhanden, `0 <= von < bis <= laenge`.
 - Negative Lasten sind erlaubt (Last nach oben), Null ebenfalls.
@@ -296,7 +296,7 @@ daten = {"teilflaechen": [
 - Kreis: `x`, `y` (Mittelpunkt), `radius > 0`.
 - Dreieck: `x1`, `y1`, `x2`, `y2`, `x3`, `y3`. Das Modul baut daraus intern die drei Punkte. Der Umlaufsinn ist beliebig.
 - Koordinaten dürfen negativ sein.
-- Die Gesamtfläche muss größer als `1e-12 · Σ|A_i|` sein. Dabei ist `Σ|A_i|` die Summe der Beträge aller Teilflächen. So gilt auch ein Rechenrest (z. B. `1e-16`, wenn eine Aussparung genauso groß ist wie die übrige Fläche) als null. Der Wert `1e-12` ist wie beim Dreieck ein Startwert, der mit Tests überprüft wird.
+- Die Gesamtfläche muss größer als `1e-9 · Σ|A_i|` sein. Dabei ist `Σ|A_i|` die Summe der Beträge aller Teilflächen. So gilt auch ein Rechenrest (z. B. `1e-16`, wenn eine Aussparung genauso groß ist wie die übrige Fläche) als null. Der Wert `1e-9` begrenzt außerdem den Genauigkeitsverlust, wenn sich fast gleich große Flächen auslöschen: Der Fehler der Schwerpunktkoordinate wächst mit dem Kehrwert des Verhältnisses von Gesamtfläche zu `Σ|A_i|` (bei `1e-12` etwa `1e-4` mal Koordinate, bei `1e-9` etwa `1e-7` mal Koordinate). Der Wert ist ein Startwert, der mit Tests überprüft wird. Die Meldung nennt, dass die Gesamtfläche null oder zu klein für eine zuverlässige Berechnung ist.
 
 Prüfung des Dreiecks mit relativem Schwellenwert:
 
@@ -364,9 +364,10 @@ Bei genau 90° wird die Normalkraft als 0 gesetzt (kein Rundungsrest von cos 90�
 extra = {"status": "haftet", "grenzfall": False}
 ```
 
-- Zuerst wird der Grenzfall geprüft: Sind `hangabtriebskraft` und `haftkraft_max` nach `math.isclose` (`rel_tol=1e-9`, `abs_tol=1e-9`) gleich, gilt `status = "haftet"` und `grenzfall = True`.
+- Zuerst wird der Sonderfall geprüft: Sind `hangabtriebskraft` und `haftkraft_max` beide höchstens `1e-9` N groß (z. B. bei 0° und `mu0 = 0`), gilt `status = "keine_kraft"` und `grenzfall = False`. Es wirkt dann keine Kraft parallel zur Ebene, Haften oder Gleiten ist nicht sinnvoll.
+- Danach wird der Grenzfall geprüft: Sind `hangabtriebskraft` und `haftkraft_max` nach `math.isclose` (`rel_tol=1e-9`, `abs_tol=1e-9`) gleich, gilt `status = "haftet"` und `grenzfall = True`.
 - Andernfalls gilt `grenzfall = False` und bei `hangabtriebskraft < haftkraft_max` der Status `"haftet"`, sonst `"gleitet"`.
-- `fazit` lautet je nach Fall „Der Körper haftet.“, „Der Körper gleitet.“ oder „Der Körper befindet sich im Grenzfall der Haftung.“ Der Grenzfall erzeugt keinen zusätzlichen Eintrag in `hinweise`.
+- `fazit` lautet je nach Fall „Der Körper haftet.“, „Der Körper gleitet.“ oder „Der Körper befindet sich im Grenzfall der Haftung.“ oder (Sonderfall) „Es wirken keine Kräfte parallel zur Ebene.“ Der Grenzfall und der Sonderfall erzeugen keinen zusätzlichen Eintrag in `hinweise`.
 - Gleitreibung und Beschleunigung werden nicht berechnet.
 
 #### Seilreibung nach Euler-Eytelwein
@@ -390,7 +391,7 @@ S2 = S1 / faktor
 
 Ergebnisse: `S1` und `S2` in N, auch die bekannte Kraft. `extra = {"faktor": ..., "alpha_rad": ...}`. Bei `mu = 0` oder `umschlingung = 0` ist der Faktor 1. Ist das Ergebnis nicht darstellbar (Überlauf), gibt es eine Fehlermeldung.
 
-## 8 Eingabefelder für die Oberfläche
+## 8. Eingabefelder für die Oberfläche
 
 Jedes Modul beschreibt seine Eingabefelder selbst in `EINGABEFELDER`. Die Oberfläche baut daraus das Formular. Ein weiteres Thema, das nur diese Feldarten nutzt, braucht keine Änderung der Oberfläche.
 
@@ -495,7 +496,7 @@ EINGABEFELDER = [
 ]
 ```
 
-## 9 Registrierung der Themen
+## 9. Registrierung der Themen
 
 ```python
 THEMEN = {
@@ -509,20 +510,20 @@ THEMEN = {
 - Der Übungsmodus erscheint nur, wenn das Modul `erstelle_uebung_bd1` und `pruefe_antwort_bd1` hat.
 - Ein weiteres Thema wird ergänzt, indem ein Modul nach diesem Dokument hinzukommt und eingetragen wird. Die vorhandenen Module bleiben unverändert.
 
-## 10 Entscheidungen und offene Punkte
+## 10. Entscheidungen und offene Punkte
 
 ### 10.1 Vereinbart am 01.12.2026, 07.12.2026 und 09.12.2026
 
-| Punkt | Entscheidung |
-|---|---|
-| Zustimmung | Beide Teammitglieder stimmen Version 0.3 zu (01.12.2026), den Änderungen bis Version 0.3.6 (07.12.2026) und Version 0.3.7 (09.12.2026) zu. Version 0.3.8 (Schwelle der Gesamtfläche, Abschnitt 7.2) ist noch nicht bestätigt. |
-| Aufgabenteilung | Die Themenmodule in `themen/` und `hilfen.py` schreibt Maksym Afonin. Die Oberfläche (`app.py`, Vorlagen, Grafik) schreibt das zweite Teammitglied. |
-| Zuständigkeit für `EINGABEFELDER` | Das Modul beschreibt seine Felder, die Oberfläche rendert sie. Änderungen werden vorher abgesprochen. |
-| Framework | Flask |
-| Fehlerformat | Liste von Objekten mit `feld` und `text` |
-| Grafik | matplotlib. Die Figur wird mit `Figure` erstellt, nicht mit `pyplot`. Die Zeichenfunktion gehört zur Oberfläche, nicht zu `themen/`. |
-| Übungsgenerator | Version 1 erzeugt nur die einfache Aufgabenart (eine Einzellast, kein Kragarm). Weitere Aufgabenarten folgen später. |
-| Antworttoleranz | 1 % relativ (`rel_tol = 0.01`), 0,01 kN absolut (`abs_tol = 0.01`) |
+| Punkt                             | Entscheidung                                                                                                                                                  |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Zustimmung                        | Beide Teammitglieder stimmen Version 0.3 zu (01.12.2026), den Änderungen bis Version 0.3.6 (07.12.2026) sowie den Versionen 0.3.7 bis 0.3.12 (09.12.2026) zu. |
+| Aufgabenteilung                   | Die Themenmodule in `themen/` und `hilfen.py` schreibt Maksym Afonin. Die Oberfläche (`app.py`, Vorlagen, Grafik) schreibt das zweite Teammitglied.           |
+| Zuständigkeit für `EINGABEFELDER` | Das Modul beschreibt seine Felder, die Oberfläche rendert sie. Änderungen werden vorher abgesprochen.                                                         |
+| Framework                         | Flask                                                                                                                                                         |
+| Fehlerformat                      | Liste von Objekten mit `feld` und `text`                                                                                                                      |
+| Grafik                            | matplotlib. Die Figur wird mit `Figure` erstellt, nicht mit `pyplot`. Die Zeichenfunktion gehört zur Oberfläche, nicht zu `themen/`.                          |
+| Übungsgenerator                   | Version 1 erzeugt nur die einfache Aufgabenart (eine Einzellast, kein Kragarm). Weitere Aufgabenarten folgen später.                                          |
+| Antworttoleranz                   | 1 % relativ (`rel_tol = 0.01`), 0,01 kN absolut (`abs_tol = 0.01`)                                                                                            |
 
 ### 10.2 Noch offen
 
@@ -531,18 +532,18 @@ THEMEN = {
 
 Nicht Teil dieses Dokuments: Konzept, Wireframes, Landingpage, README, Usability-Test und die übrige Dokumentation. Mögliche spätere Erweiterungen: Einheitenwahl, zweite Übungsstufe, Speichern des Lernstands, PDF-Export, Veröffentlichung.
 
-## 11 Tests
+## 11. Tests
 
 ### 11.1 Automatisierte Tests der Rechenmodule und von `hilfen.py`
 
 - `test_themen.py` ruft die Module direkt auf. Es wird keine Oberfläche gestartet.
 - Verglichen wird `wert` mit dem Sollwert. Ausgegeben werden Soll, Ist und Abweichung.
 - Je Thema mindestens zwei Fälle: eine Handrechnung und ein Beispiel aus Vorlesung oder Lehrbuch mit Quelle.
-- Zusätzlich: beide Teilaufgaben der Reibung, Träger mit und ohne Kragarm, jede Figurart mit Aussparung, Zahlen mit Punkt und Komma, fehlerhafte Eingaben (leer, Text, negativ, fehlende Felder), Dreieck auf einer Geraden, Grenzfall der Haftung, Seilfaktor 1.
+- Zusätzlich: beide Teilaufgaben der Reibung, Träger mit und ohne Kragarm, jede Figurart mit Aussparung, Zahlen mit Punkt und Komma, fehlerhafte Eingaben (leer, Text, negativ, fehlende Felder), Dreieck auf einer Geraden, Grenzfall der Haftung, Sonderfall „keine Kraft“ (0° und `mu0 = 0`), Mindestabstand der Lager (genau 0,5 % der Länge erlaubt, knapp darunter Fehler; Grenze wächst mit der Länge), Seilfaktor 1.
 - Zahlenformat: `"1,234"` und `"1.234"` ergeben 1,234. `"0,5"`, `"0.5"` und `"5"` sind gültig. `".5"`, `",5"`, `"5."`, `"5,"`, `"1.234,5"`, `"1,234.56"`, `"1,2,3"`, `"1_000"`, `"1e3"`, `"1e-3"`, `"5 kN"`, `"25°"`, `"5 %"` und `"−5"` (U+2212) ergeben einen Eingabefehler. Der Wortlaut der Meldung wird nur dort getestet, wo er eine Korrekturhilfe enthält: `.5` („0,5 statt ,5“), `−5` („Minuszeichen“) und der Hinweis „neben dem Feld“ bei `5 kN`, `2,5m`, `-5 kN`, `3 kN/m`, `25°` und `5 %`. `"1 000"`, `"abc"`, `"1e3"`, `"- 5"` und `"5 ,5"` erhalten nur die allgemeine Meldung ohne Hinweis auf die Einheit.
 - Anzeige: Halbwerte werden aufgerundet (`0,125` → „0,13“, `2,675` → „2,68“, `-0,125` → „-0,13“); `-0,001` ergibt „0,00“; Winkel „25,0°“ ohne Leerzeichen, andere Einheiten mit Leerzeichen; `inf` und `nan` ergeben „–“; sehr große Werte (z. B. `1e200`) lösen keine Ausnahme aus.
-- Schwerpunkt: Bei einer Aussparung mit `flaeche = -2 m²` und `x_s = -3 m` steht `a_mal_x = +6 m³` in `extra["tabelle"]`. Ist die Aussparung genauso groß wie die übrige Fläche, entsteht ein Fehler (Gesamtfläche nicht größer als `1e-12 · Σ|A_i|`). Ein sehr dünner Streifen mit kleiner, aber echter Fläche bleibt gültig.
-- Reibung: `fazit` bei Haftung, Gleiten und Grenzfall; kein doppelter Hinweis beim Grenzfall.
+- Schwerpunkt: Bei einer Aussparung mit `flaeche = -2 m²` und `x_s = -3 m` steht `a_mal_x = +6 m³` in `extra["tabelle"]`. Ist die Aussparung genauso groß wie die übrige Fläche, entsteht ein Fehler (Gesamtfläche nicht größer als `1e-9 · Σ|A_i|`). Ein dünner Streifen mit einem Flächenverhältnis von `1e-8` bleibt gültig und liefert den Schwerpunkt auf besser als `1e-6` m genau, bei `1e-10` entsteht ein Fehler.
+- Reibung: `fazit` bei Haftung, Gleiten, Grenzfall und „keine Kraft“; kein doppelter Hinweis beim Grenzfall.
 - Übung: gleicher `seed` ergibt gleiche Aufgabe; Länge und Kraft sind ganzzahlig und in den festgelegten Bereichen; die Kraftposition liegt im 0,5-m-Raster strikt zwischen den Lagern. Richtige, falsche und ungültige Antworten sowie die Grenzen der Toleranz prüfen.
 - `pruefe_seed`: gültig sind `0`, `999999`, `4711` und (nur mit `text_erlaubt=True`) `"4711"`, `"0004711"`. Ungültig sind `None`, `""`, `"abc"`, `1.5`, `True`, `-1`, `1000000`, `"4711"` ohne `text_erlaubt`, Text mit Leerzeichen oder Vorzeichen sowie sehr lange Ziffernfolgen. `pruefe_antwort_bd1` liefert bei ungültigem `seed` einen Fehler mit `feld: "seed"`.
 - Testtoleranzen für Zahlenvergleiche werden festgelegt und von der Antworttoleranz der Übung getrennt.
@@ -557,13 +558,32 @@ Die für die Oberfläche zuständige Person prüft diese Fälle manuell. Dafür 
 - [ ] Eine negative Auflagerreaktion berechnen: Die Warnung erscheint im Ergebnis, getrennt von Hilfetexten an Eingabefeldern.
 - [ ] Den Grenzfall der Haftung berechnen: Die Meldung erscheint genau einmal, in `fazit`.
 
-## 12 Änderungen
+## 12. Änderungen
+
+### Version 0.3.12 gegenüber 0.3.11
+
+- Abschnitt 7.2: Schwelle der Gesamtfläche von `1e-12` auf `1e-9` mal `Σ|A_i|` erhöht. Grund: Bei fast gleich großen Flächen verliert die Rechnung Genauigkeit; bei `1e-12` lag der Fehler der Koordinate im Bereich `1e-4` mal Koordinate, bei einer Nachprüfung mit einem 10-m-Quadrat (Verhältnis `1e-8`) bereits bei etwa 30 % der Streifendicke. Die Meldung wurde angepasst.
+- Abschnitt 11.1: Testfälle für Verhältnis `1e-10` (Fehler) und `1e-8` (gültig, genau) ergänzt.
+
+### Version 0.3.11 gegenüber 0.3.10
+
+- Abschnitt 7.1: Der Mindestabstand der Lager ist nicht mehr fest 0,1 m, sondern 0,5 % der Trägerlänge. Die Meldung nennt den berechneten Wert. Grund: Die Grenze skaliert mit der Aufgabe (der Fehler entsteht aus dem Verhältnis von Hebelarm zu Lagerabstand).
+- Abschnitt 11.1: Testfälle angepasst (6 m und 100 m).
+
+### Version 0.3.10 gegenüber 0.3.9
+
+- Abschnitt 7.1: Neuer Mindestabstand der Lager von 0,1 m (`lager_b - lager_a >= 0,1`, Toleranz `1e-9` m). Bisher genügte `lager_a < lager_b`, bei fast übereinanderliegenden Lagern entstanden unsinnig große Auflagerkräfte.
+- Abschnitt 11.1: Testfälle für den Mindestabstand ergänzt.
+
+### Version 0.3.9 gegenüber 0.3.8
+
+- Abschnitt 7.3: Neuer Sonderfall `status = "keine_kraft"` (mit `grenzfall = False`), wenn `hangabtriebskraft` und `haftkraft_max` beide höchstens `1e-9` N betragen, z. B. bei 0° und `mu0 = 0`. `fazit`: „Es wirken keine Kräfte parallel zur Ebene.“ Bisher galt dieser Fall als Grenzfall der Haftung.
+- Abschnitt 11.1: Testfall für den Sonderfall ergänzt.
 
 ### Version 0.3.8 gegenüber 0.3.7
 
 - Abschnitt 7.2: Die Gesamtfläche muss größer als `1e-12 · Σ|A_i|` sein statt nur größer als null. Das entspricht der Prüfung in `themen/schwerpunkt.py`. Rechenreste wie `1e-16` gelten damit als null.
 - Abschnitt 11.1: Testfälle für die Gesamtfläche (Aussparung gleich groß wie die übrige Fläche, sehr dünner Streifen) ergänzt.
-- Abschnitt 10.1: Die Zustimmung zu Version 0.3.8 steht noch aus.
 
 ### Version 0.3.7 gegenüber 0.3.6
 

@@ -1,4 +1,4 @@
-# Gemeinsame Hilfsfunktionen für alle Themenmodule (kein Themenmodul)# Gemeinsame Hilfsfunktionen für alle Themenmodule (kein Themenmodul)
+# Gemeinsame Hilfsfunktionen für alle Themenmodule (kein Themenmodul)
 #
 # Inhalt:
 #   1. Rückgabeformate:     fehler_eintrag, fehler_antwort, ergebnis_eintrag
@@ -129,6 +129,7 @@ def _sieht_nach_einheit_aus(text):
     # Kein Treffer: "abc" (beginnt nicht mit Ziffer), "1 000" (keine
     # Buchstaben) und "1e3" (Ziffer nach dem Buchstaben).
     hat_einheit = False
+    # Zeichen für Zeichen: Buchstaben, ° oder % gelten als Einheit
     for zeichen in text:
         if zeichen.isalpha() or zeichen in "°%":
             hat_einheit = True
@@ -157,6 +158,7 @@ def _text_lesen(text, feld, name):
     # Damit sind auch "1e3", "1_000", "5 kN" und innere Leerzeichen draußen.
     anzahl_ziffern = 0
     anzahl_trenner = 0
+    # Ziffern und Trennzeichen zählen, andere Zeichen abweisen
     for zeichen in text:
         if zeichen in ZIFFERN:
             anzahl_ziffern += 1
@@ -220,6 +222,7 @@ def pruefe_seed(wert, text_erlaubt=False):
     if isinstance(wert, str):
         if not text_erlaubt or wert == "":
             return ungueltig
+        # Alle Zeichen müssen Ziffern sein
         for zeichen in wert:
             if zeichen not in ZIFFERN:
                 return ungueltig

@@ -1,10 +1,10 @@
 # Use Case und User Flow
 
-Projekt: Interaktives Rechen- und Lerntool für Technische Mechanik\
-Modul: M05 Programmieren, BD1, THWS, WS 2026/27\
+Projekt: Interaktives Rechen- und Lerntool für Technische Mechanik  
+Modul: M05 Programmieren, BD1, THWS, WS 2026/27  
 Stand: 07.12.2026
 
-## Use Cases
+## 1. Use Cases
 
 ### UC1 Auflagerreaktionen berechnen
 
@@ -57,7 +57,7 @@ Nachbedingung: Die Nutzerin oder der Nutzer kennt das Ergebnis und kann den Lös
 
 Der Ablauf entspricht UC1 für die Themen Schwerpunkt zusammengesetzter Flächen und Haftung und Reibung. Eingabe mit Prüfung, Ergebnis und Rechenweg sind vorgesehen. Skizze, Erklärungen und Übungsmodus gehören nur zum Hauptthema.
 
-## User Flow
+## 2. User Flow
 
 ```mermaid
 flowchart TD
@@ -92,7 +92,7 @@ flowchart TD
 
 ```
 
-## Erläuterung
+## 3. Erläuterung
 
 - Die Systemskizze und die Erklärungen erscheinen nur im Hauptthema. Der Übungsmodus steht nur im Hauptthema zur Verfügung.
 - Bei jeder Eingabe wird zuerst geprüft, ob alle Werte gültig sind. Fehlerhafte Eingaben führen zu einer verständlichen Meldung und zurück zur Eingabe.
