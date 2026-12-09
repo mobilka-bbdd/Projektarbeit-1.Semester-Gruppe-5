@@ -1,7 +1,7 @@
 # Datenformat zwischen Oberfläche und Rechenmodulen
 
-Stand: 09.12.2026 · Version: 0.3.7 · Status: Vereinbart
-Beide Teammitglieder haben Version 0.3.7 zugestimmt.
+Stand: 09.12.2026 · Version: 0.3.8 · Status: Vereinbart.
+Beide Teammitglieder haben Version 0.3.7 zugestimmt. Version 0.3.8 ändert nur die Schwelle für die Gesamtfläche in Abschnitt 7.2 (zusammen mit Abschnitt 11.1 und 12). Sie wartet auf die Zustimmung von Mykyta Hurin.
 Das Dokument beschreibt geplante Schnittstellen, nicht den aktuellen Stand der Umsetzung.
 
 ## 1 Zweck und Grundsätze
@@ -296,7 +296,7 @@ daten = {"teilflaechen": [
 - Kreis: `x`, `y` (Mittelpunkt), `radius > 0`.
 - Dreieck: `x1`, `y1`, `x2`, `y2`, `x3`, `y3`. Das Modul baut daraus intern die drei Punkte. Der Umlaufsinn ist beliebig.
 - Koordinaten dürfen negativ sein.
-- Die Gesamtfläche muss größer als null sein.
+- Die Gesamtfläche muss größer als `1e-12 · Σ|A_i|` sein. Dabei ist `Σ|A_i|` die Summe der Beträge aller Teilflächen. So gilt auch ein Rechenrest (z. B. `1e-16`, wenn eine Aussparung genauso groß ist wie die übrige Fläche) als null. Der Wert `1e-12` ist wie beim Dreieck ein Startwert, der mit Tests überprüft wird.
 
 Prüfung des Dreiecks mit relativem Schwellenwert:
 
@@ -515,7 +515,7 @@ THEMEN = {
 
 | Punkt | Entscheidung |
 |---|---|
-| Zustimmung | Beide Teammitglieder stimmen Version 0.3 zu (01.12.2026), den Änderungen bis Version 0.3.6 (07.12.2026) und Version 0.3.7 (09.12.2026) zu. |
+| Zustimmung | Beide Teammitglieder stimmen Version 0.3 zu (01.12.2026), den Änderungen bis Version 0.3.6 (07.12.2026) und Version 0.3.7 (09.12.2026) zu. Version 0.3.8 (Schwelle der Gesamtfläche, Abschnitt 7.2) ist noch nicht bestätigt. |
 | Aufgabenteilung | Die Themenmodule in `themen/` und `hilfen.py` schreibt Maksym Afonin. Die Oberfläche (`app.py`, Vorlagen, Grafik) schreibt das zweite Teammitglied. |
 | Zuständigkeit für `EINGABEFELDER` | Das Modul beschreibt seine Felder, die Oberfläche rendert sie. Änderungen werden vorher abgesprochen. |
 | Framework | Flask |
@@ -541,7 +541,7 @@ Nicht Teil dieses Dokuments: Konzept, Wireframes, Landingpage, README, Usability
 - Zusätzlich: beide Teilaufgaben der Reibung, Träger mit und ohne Kragarm, jede Figurart mit Aussparung, Zahlen mit Punkt und Komma, fehlerhafte Eingaben (leer, Text, negativ, fehlende Felder), Dreieck auf einer Geraden, Grenzfall der Haftung, Seilfaktor 1.
 - Zahlenformat: `"1,234"` und `"1.234"` ergeben 1,234. `"0,5"`, `"0.5"` und `"5"` sind gültig. `".5"`, `",5"`, `"5."`, `"5,"`, `"1.234,5"`, `"1,234.56"`, `"1,2,3"`, `"1_000"`, `"1e3"`, `"1e-3"`, `"5 kN"`, `"25°"`, `"5 %"` und `"−5"` (U+2212) ergeben einen Eingabefehler. Der Wortlaut der Meldung wird nur dort getestet, wo er eine Korrekturhilfe enthält: `.5` („0,5 statt ,5“), `−5` („Minuszeichen“) und der Hinweis „neben dem Feld“ bei `5 kN`, `2,5m`, `-5 kN`, `3 kN/m`, `25°` und `5 %`. `"1 000"`, `"abc"`, `"1e3"`, `"- 5"` und `"5 ,5"` erhalten nur die allgemeine Meldung ohne Hinweis auf die Einheit.
 - Anzeige: Halbwerte werden aufgerundet (`0,125` → „0,13“, `2,675` → „2,68“, `-0,125` → „-0,13“); `-0,001` ergibt „0,00“; Winkel „25,0°“ ohne Leerzeichen, andere Einheiten mit Leerzeichen; `inf` und `nan` ergeben „–“; sehr große Werte (z. B. `1e200`) lösen keine Ausnahme aus.
-- Schwerpunkt: Bei einer Aussparung mit `flaeche = -2 m²` und `x_s = -3 m` steht `a_mal_x = +6 m³` in `extra["tabelle"]`.
+- Schwerpunkt: Bei einer Aussparung mit `flaeche = -2 m²` und `x_s = -3 m` steht `a_mal_x = +6 m³` in `extra["tabelle"]`. Ist die Aussparung genauso groß wie die übrige Fläche, entsteht ein Fehler (Gesamtfläche nicht größer als `1e-12 · Σ|A_i|`). Ein sehr dünner Streifen mit kleiner, aber echter Fläche bleibt gültig.
 - Reibung: `fazit` bei Haftung, Gleiten und Grenzfall; kein doppelter Hinweis beim Grenzfall.
 - Übung: gleicher `seed` ergibt gleiche Aufgabe; Länge und Kraft sind ganzzahlig und in den festgelegten Bereichen; die Kraftposition liegt im 0,5-m-Raster strikt zwischen den Lagern. Richtige, falsche und ungültige Antworten sowie die Grenzen der Toleranz prüfen.
 - `pruefe_seed`: gültig sind `0`, `999999`, `4711` und (nur mit `text_erlaubt=True`) `"4711"`, `"0004711"`. Ungültig sind `None`, `""`, `"abc"`, `1.5`, `True`, `-1`, `1000000`, `"4711"` ohne `text_erlaubt`, Text mit Leerzeichen oder Vorzeichen sowie sehr lange Ziffernfolgen. `pruefe_antwort_bd1` liefert bei ungültigem `seed` einen Fehler mit `feld: "seed"`.
@@ -558,6 +558,12 @@ Die für die Oberfläche zuständige Person prüft diese Fälle manuell. Dafür 
 - [ ] Den Grenzfall der Haftung berechnen: Die Meldung erscheint genau einmal, in `fazit`.
 
 ## 12 Änderungen
+
+### Version 0.3.8 gegenüber 0.3.7
+
+- Abschnitt 7.2: Die Gesamtfläche muss größer als `1e-12 · Σ|A_i|` sein statt nur größer als null. Das entspricht der Prüfung in `themen/schwerpunkt.py`. Rechenreste wie `1e-16` gelten damit als null.
+- Abschnitt 11.1: Testfälle für die Gesamtfläche (Aussparung gleich groß wie die übrige Fläche, sehr dünner Streifen) ergänzt.
+- Abschnitt 10.1: Die Zustimmung zu Version 0.3.8 steht noch aus.
 
 ### Version 0.3.7 gegenüber 0.3.6
 
