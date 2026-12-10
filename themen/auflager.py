@@ -59,32 +59,38 @@ EINGABEFELDER = [
 ]
 
 # Erklärungen für den Lernbereich des Hauptthemas.
-# Die Quellen müssen noch aus dem Vorlesungsskript oder einem Lehrbuch
-# ergänzt werden.
+# Die Quellen stammen aus dem Lehrbuch (QUELLE_BUCH, mit Seitenangabe).
+# Für "Kragarm" steht die Quelle noch aus (QUELLE_OFFEN): Das Buch nennt
+# nur den Kragträger (einseitig eingespannter Balken), nicht den
+# überstehenden Teil eines Trägers auf zwei Lagern.
 QUELLE_OFFEN = "Quelle noch zu ergänzen (Vorlesungsskript oder Lehrbuch)"
+
+# Lehrbuch, aus dem die Seitenangaben stammen (Literaturverzeichnis im README)
+QUELLE_BUCH = ("Gross, Hauger, Schröder, Wall: Technische Mechanik 1, Statik, "
+               "14. Aufl., Springer Vieweg, 2019")
 
 ERKLAERUNGEN = [
     {"begriff": "Auflagerreaktion",
      "text": ("Die Auflagerreaktion ist die Kraft, die ein Auflager auf den "
               "Träger ausübt. Sie hält den Träger im Gleichgewicht, "
               "sodass er sich unter den Lasten nicht bewegt."),
-     "quelle": QUELLE_OFFEN},
+     "quelle": QUELLE_BUCH + ", S. 113 (Abschn. 5.1.1, Lagerreaktionen)"},
     {"begriff": "Festlager und Loslager",
      "text": ("Ein Festlager nimmt senkrechte und waagerechte Kräfte auf, "
               "ein Loslager nur Kräfte senkrecht zur Auflagerfläche. Hier "
               "ist A das Festlager und B das Loslager. Da nur senkrechte "
               "Lasten wirken, ist die waagerechte Reaktion in A gleich null."),
-     "quelle": QUELLE_OFFEN},
+     "quelle": QUELLE_BUCH + ", S. 114 f. (Abschn. 5.1.1, einwertige und zweiwertige Lager)"},
     {"begriff": "Einzellast",
      "text": ("Eine Einzellast ist eine Kraft F (in kN), die an einer "
               "einzelnen Stelle des Trägers angreift."),
-     "quelle": QUELLE_OFFEN},
+     "quelle": QUELLE_BUCH + ", S. 6 (Abschn. 1.4, Einzelkraft)"},
     {"begriff": "Gleichstreckenlast und Ersatzkraft",
      "text": ("Eine Gleichstreckenlast q (in kN/m) wirkt gleichmäßig über "
               "einen Bereich der Länge l. Für die Rechnung wird sie durch "
               "die Ersatzkraft Q = q · l ersetzt. Diese greift in der Mitte "
               "des belasteten Bereichs an."),
-     "quelle": QUELLE_OFFEN},
+     "quelle": QUELLE_BUCH + ", S. 90 f. (Abschn. 4.1) und Beispiel 5.3, S. 122"},
     {"begriff": "Gleichgewichtsbedingungen",
      "text": ("Ein ruhender Träger erfüllt: Die Summe aller senkrechten "
               "Kräfte ist null und die Summe aller Momente um einen "
@@ -92,12 +98,12 @@ ERKLAERUNGEN = [
               "Lager A, fällt die unbekannte Kraft A aus der "
               "Momentengleichung heraus und B lässt sich direkt berechnen. "
               "Danach folgt A aus dem Kräftegleichgewicht."),
-     "quelle": QUELLE_OFFEN},
+     "quelle": QUELLE_BUCH + ", S. 54 f. (Abschn. 3.1.4, Gl. 3.12) und S. 119 (Gl. 5.2)"},
     {"begriff": "Vorzeichen",
      "text": ("Lasten nach unten sind positiv, Auflagerkräfte nach oben "
               "sind positiv. Ein negatives Ergebnis bedeutet, dass die "
               "Auflagerkraft nach unten zeigt."),
-     "quelle": QUELLE_OFFEN},
+     "quelle": QUELLE_BUCH + ", S. 118 (Abschn. 5.1.3, Deutung des Vorzeichens) und S. 114 (Abheben des Lagers)"},
     {"begriff": "Kragarm",
      "text": ("Ein Kragarm ist der Teil des Trägers, der über ein Lager "
               "hinausragt. Er entsteht, wenn ein Lager nicht am Trägerende "

@@ -2,6 +2,8 @@
 # Erwartet wird immer ein Dictionary mit "ok" (True oder False). Aufruf:
 #   python Pruefskripte/fuzz.py <Projektordner> <Anzahl>
 import sys, random, math, copy, traceback
+if len(sys.argv) < 3:
+    sys.exit("Aufruf: python Pruefskripte/fuzz.py <Projektordner> <Anzahl> [Startwert]")
 sys.path.insert(0, sys.argv[1])
 from themen import auflager, schwerpunkt, reibung
 

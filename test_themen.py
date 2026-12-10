@@ -339,17 +339,23 @@ def ermittle_ergebnis_bd1_auflager(daten):
 
 
 def test_auflager_lehrbuchbeispiel():
-    # TODO: Ein Beispiel aus der TM-Vorlesung oder einem Lehrbuch mit Quelle
-    # eintragen (Datenformat, Abschnitt 11.1). Beispiel für den Aufbau:
-    #
-    #   daten = auflager_daten(...)               # Eingaben aus dem Buch
-    #   werte = werte_von(auflager.ermittle_ergebnis_bd1(daten))
-    #   vergleiche("Lehrbuch S. xx", "A", SOLL_A, werte["A"])
-    #   vergleiche("Lehrbuch S. xx", "B", SOLL_B, werte["B"])
-    #
-    # Quelle: noch zu ergänzen
-    offen("Auflager: Lehrbuchbeispiel mit Quelle fehlt "
-          "(test_auflager_lehrbuchbeispiel)")
+    # Quelle: Gross, D.; Hauger, W.; Schröder, J.; Wall, W. A.: Technische Mechanik 1, Statik. 14. Aufl., Springer Vieweg, Berlin 2019,
+    # Beispiel 5.3 (Superposition), S. 122, nur Lastfall 1 und 2 (ohne M0).
+    # Das Buch rechnet mit Buchstaben, die Zahlen sind von uns gewählt:
+    # a = 1 m, F = 10 kN bei 3a, q0 = 4 kN/m über 0 bis 2a, A bei 0, B bei 4a.
+    # Formeln des Buchs: A = F/4 + 3 q0 a / 2, B = 3F/4 + q0 a / 2
+    a = 1.0
+    kraft = 10.0
+    q0 = 4.0
+    soll_a = kraft / 4 + 3 * q0 * a / 2        # 8,5 kN
+    soll_b = 3 * kraft / 4 + q0 * a / 2        # 9,5 kN
+    daten = auflager_daten(
+        laenge=4 * a, lager_a=0, lager_b=4 * a,
+        einzel=[{"kraft": kraft, "position": 3 * a}],
+        strecken=[{"q": q0, "von": 0, "bis": 2 * a}])
+    werte = werte_von(auflager.ermittle_ergebnis_bd1(daten))
+    vergleiche("Lehrbuch Bsp. 5.3, S. 122", "A", soll_a, werte["A"])
+    vergleiche("Lehrbuch Bsp. 5.3, S. 122", "B", soll_b, werte["B"])
 
 
 def test_auflager_punkt_und_komma():
@@ -926,16 +932,19 @@ def test_schwerpunkt_handrechnung():
 
 
 def test_schwerpunkt_lehrbuchbeispiel():
-    # TODO: Ein Beispiel aus der TM-Vorlesung oder einem Lehrbuch mit Quelle
-    # eintragen (Datenformat, Abschnitt 11.1). Aufbau wie bei den Auflagern:
-    #
-    #   daten = sp_daten(sp_rechteck(...), sp_dreieck(...))
-    #   werte = werte_von(schwerpunkt.ermittle_ergebnis_bd1(daten))
-    #   vergleiche("Lehrbuch S. xx", "x_s", SOLL_X, werte["x_s"])
-    #
-    # Quelle: noch zu ergänzen
-    offen("Schwerpunkt: Lehrbuchbeispiel mit Quelle fehlt "
-          "(test_schwerpunkt_lehrbuchbeispiel)")
+    # Quelle: Gross, D.; Hauger, W.; Schröder, J.; Wall, W. A.: Technische Mechanik 1, Statik. 14. Aufl., Springer Vieweg, Berlin 2019,
+    # Beispiel 4.7 (gleichschenkliges Dreieck mit Kreisloch), S. 105 f.
+    # Das Buch rechnet mit Buchstaben, die Zahlen sind von uns gewählt:
+    # Grundseite a = 8 m, Höhe h = 6 m, Kreisloch r = 1 m, Mittelpunkt bei h/4.
+    # Formel des Buchs: y_s = (y1 · A1 - y2 · A2) / (A1 - A2)
+    #   mit A1 = a h / 2, y1 = h / 3, A2 = π r², y2 = h / 4; x_s = a / 2
+    # Sollwerte mit 30 Stellen gerechnet.
+    daten = sp_daten(sp_dreieck(0, 0, 8, 0, 4, 6),
+                     sp_kreis(4, 1.5, 1, True))
+    werte = werte_von(schwerpunkt.ermittle_ergebnis_bd1(daten))
+    vergleiche("Lehrbuch Bsp. 4.7, S. 105", "A", 20.8584073464102067615, werte["A"])
+    vergleiche("Lehrbuch Bsp. 4.7, S. 105", "x_s", 4.0, werte["x_s"])
+    vergleiche("Lehrbuch Bsp. 4.7, S. 105", "y_s", 2.07530758704188578837, werte["y_s"])
 
 
 def test_schwerpunkt_gegenprobe_gauss():
@@ -1485,15 +1494,19 @@ def test_reibung_ebene_handrechnung():
 
 
 def test_reibung_ebene_lehrbuchbeispiel():
-    # TODO: Ein Beispiel zur schiefen Ebene aus der TM-Vorlesung oder einem
-    # Lehrbuch mit Quelle eintragen (Datenformat, Abschnitt 11.1):
-    #
-    #   werte = werte_von(reibung.ermittle_ergebnis_bd1(rb_ebene(...)))
-    #   vergleiche("Lehrbuch S. xx", "alpha_G", SOLL, werte["grenzwinkel"])
-    #
-    # Quelle: noch zu ergänzen
-    offen("Reibung: Lehrbuchbeispiel mit Quelle fehlt "
-          "(test_reibung_ebene_lehrbuchbeispiel)")
+    # Quelle: Gross, D.; Hauger, W.; Schröder, J.; Wall, W. A.: Technische Mechanik 1, Statik. 14. Aufl., Springer Vieweg, Berlin 2019,
+    # Gl. (9.5), S. 250: tan ρ0 = μ0 (Haftungswinkel). Der Grenzwinkel der
+    # Haftung ist der Haftungswinkel ρ0. Zahlen von uns gewählt: μ0 = 0,3
+    # Sollwert: ρ0 = arctan 0,3 = 16,6992442339936218404° (30 Stellen gerechnet)
+    # Bis zu diesem Winkel haftet der Körper, darüber gleitet er (unabhängig
+    # von der Masse).
+    werte = werte_von(reibung.ermittle_ergebnis_bd1(rb_ebene(50, 10, 0.3)))
+    vergleiche("Lehrbuch Gl. (9.5), S. 250", "alpha_G",
+               16.6992442339936218404, werte["grenzwinkel"])
+    erg_haftet = reibung.ermittle_ergebnis_bd1(rb_ebene(50, 16, 0.3))
+    assert erg_haftet["extra"]["status"] == "haftet"       # 16° < ρ0
+    erg_gleitet = reibung.ermittle_ergebnis_bd1(rb_ebene(50, 17, 0.3))
+    assert erg_gleitet["extra"]["status"] == "gleitet"     # 17° > ρ0
 
 
 def test_reibung_ebene_grenzfall():
@@ -1573,11 +1586,15 @@ def test_reibung_seil_handrechnung():
 
 
 def test_reibung_seil_lehrbuchbeispiel():
-    # TODO: Ein Beispiel zur Seilreibung aus der TM-Vorlesung oder einem
-    # Lehrbuch mit Quelle eintragen (Datenformat, Abschnitt 11.1).
-    # Quelle: noch zu ergänzen
-    offen("Reibung: Lehrbuchbeispiel Seilreibung mit Quelle fehlt "
-          "(test_reibung_seil_lehrbuchbeispiel)")
+    # Quelle: Gross, D.; Hauger, W.; Schröder, J.; Wall, W. A.: Technische Mechanik 1, Statik. 14. Aufl., Springer Vieweg, Berlin 2019,
+    # Euler-Eytelweinsche Formel, Gl. (9.8) bis (9.11), S. 260 f.
+    # Im Buch heißt die größere Kraft S2 (bei uns S1). Zahlen von uns gewählt:
+    # μ = 0,3, α = 180° (= π), kleinere Kraft 100 N.
+    # Sollwert: S1 = 100 · e^(0,3 π) = 256,633239520813532094 N (30 Stellen)
+    werte = werte_von(reibung.ermittle_ergebnis_bd1(rb_seil(0.3, 180, "S2", 100)))
+    vergleiche("Lehrbuch Gl. (9.11), S. 261", "S1",
+               256.633239520813532094, werte["S1"])
+    vergleiche("Lehrbuch Gl. (9.11), S. 261", "S2", 100.0, werte["S2"])
 
 
 def test_reibung_seil_faktor_eins():
@@ -2221,6 +2238,73 @@ def test_reibung_invarianten():
 # Alle Tests ausführen
 # ===========================================================================
 
+# --- Zusätzliche Tests aus dem Mutationstest (Lücken geschlossen) -----------
+
+def test_reibung_rechenweg_seil_texte():
+    # Genauer Text der Schritte "Seilreibungsfaktor" und "Seilkraft":
+    # Winkel im Bogenmaß und Faktor werden mit 4 Nachkommastellen gezeigt
+    # (mu = 0,3, 180°: α = 3,1416, Faktor 2,5663). Ein anderer Wert für die
+    # Stellenzahl würde hier auffallen.
+    schritte = reibung.ermittle_rechenweg_bd1(rb_seil(0.3, 180, "S2", 100))
+    assert schritte[0]["ergebnis"] == "α = 3,1416 rad"
+    assert schritte[1]["einsetzen"] == "e^(0,3 · 3,1416)"
+    assert schritte[1]["ergebnis"] == "e^(μ · α) = 2,5663"
+    assert schritte[2]["einsetzen"] == "S1 = 100 N · 2,5663"
+    # S1 bekannt: die kleinere Kraft wird durch den Faktor geteilt
+    schritte = reibung.ermittle_rechenweg_bd1(rb_seil(0.3, 180, "S1", 100))
+    assert schritte[1]["einsetzen"] == "e^(0,3 · 3,1416)"
+    assert schritte[2]["einsetzen"] == "S2 = 100 N / 2,5663"
+    assert schritte[2]["ergebnis"] == "S2 = 38,97 N"
+
+
+def test_reibung_vergleich_stellen_grenze():
+    # Unterscheiden sich die Zahlen erst an der 7. Nachkommastelle, werden
+    # 7 Stellen gezeigt. Unterscheiden sie sich erst an der 9. Stelle, endet
+    # die Suche bei 8 Stellen (dann bleiben beide Zahlen gleich dargestellt).
+    assert reibung._vergleich_text(1.0000001, 1.0000002, ">", "N") == \
+        "1,0000001 N > 1,0000002 N"
+    assert reibung._vergleich_text(1.000000001, 1.000000002, ">", "N") == \
+        "1,00000000 N > 1,00000000 N"
+    # Beim Gleichheitszeichen (Grenzfall) bleibt es bei 2 Stellen
+    assert reibung._vergleich_text(2.0, 2.0, "=", "N") == "2,00 N = 2,00 N"
+
+
+def test_auflager_warnschwelle_bei_kleinen_lasten():
+    # Die Schwelle für die Warnung "Auflagerkraft negativ" ist relativ zur
+    # Größe der Lasten, aber mindestens 1 kN (1e-9 kN). Bei winzigen Lasten
+    # (1e-10 kN nach oben) sind die Reaktionen -5e-11 kN: das ist Rauschen
+    # und löst keine Warnung aus. Bei einer Last von 1 kN nach oben (A = B =
+    # -0,5 kN) kommt die Warnung dagegen für beide Lager.
+    winzig = auflager.ermittle_ergebnis_bd1(
+        auflager_daten(einzel=[{"kraft": -1e-10, "position": 3}]))
+    assert winzig["ok"] is True
+    assert winzig["hinweise"] == []
+    normal = auflager.ermittle_ergebnis_bd1(
+        auflager_daten(einzel=[{"kraft": -1, "position": 3}]))
+    assert len(normal["hinweise"]) == 2
+    # Knapp über der Mindestschwelle von 1e-9 kN: Reaktionen von -1,5e-9 kN
+    # lösen die Warnung aus (die Schwelle beträgt hier -1e-9 kN, nicht -2e-9)
+    knapp = auflager.ermittle_ergebnis_bd1(
+        auflager_daten(einzel=[{"kraft": -3e-9, "position": 3}]))
+    assert len(knapp["hinweise"]) == 2
+
+
+def test_hilfen_sehr_lange_zahlen():
+    # Text mit 308 Ziffern (1e307) ist noch eine endliche Zahl, mit 401 Ziffern
+    # nicht mehr (Überlauf wird gemeldet, kein Absturz).
+    wert, fehler = text_zu_zahl("1" + "0" * 307, "x", "Wert")
+    assert fehler is None and wert == 1e307
+    wert, fehler = text_zu_zahl("1" + "0" * 400, "x", "Wert")
+    assert wert is None and "keine endliche Zahl" in fehler["text"]
+    # Die größte Gleitkommazahl wird vollständig und ohne Rundungsfehler
+    # angezeigt (309 Stellen vor dem Komma, dann die Nachkommastellen).
+    text = formatiere_zahl(1.7976931348623157e308, 8)
+    assert len(text) == 309 + 1 + 8
+    assert text.startswith("17976931348623157") and text.endswith(",00000000")
+    text = formatiere_zahl(-1.7976931348623157e308, 2)
+    assert len(text) == 1 + 309 + 1 + 2 and text.startswith("-17976931348623157")
+
+
 ALLE_TESTS = [
     test_zahl_gueltige_texte,
     test_zahl_python_zahlen,
@@ -2314,6 +2398,11 @@ ALLE_TESTS = [
     test_reibung_vergleich_zeigt_unterschiedliche_zahlen,
     test_reibung_rechenweg_im_grenzfall,
     test_reibung_invarianten,
+    # Aus dem Mutationstest
+    test_reibung_rechenweg_seil_texte,
+    test_reibung_vergleich_stellen_grenze,
+    test_auflager_warnschwelle_bei_kleinen_lasten,
+    test_hilfen_sehr_lange_zahlen,
 ]
 
 

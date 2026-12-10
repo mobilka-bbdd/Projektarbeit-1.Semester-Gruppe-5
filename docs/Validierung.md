@@ -2,7 +2,7 @@
 
 Projekt: Interaktives Rechen- und Lerntool für Technische Mechanik  
 Modul: M05 Programmieren, BD1, THWS, WS 2026/27  
-Stand: 09.12.2026
+Stand: 10.12.2026
 
 ## 1. Vorgehen
 
@@ -45,13 +45,16 @@ Handrechnung als Foto: *Anlage A1 (noch einfügen)*
 
 ### 2.2 Testfall 2: Beispiel aus Vorlesung oder Lehrbuch
 
-*Offen.* Quelle (Titel, Autor, Auflage, Seite und Aufgabennummer): TODO
+Quelle: Gross, D.; Hauger, W.; Schröder, J.; Wall, W. A.: *Technische Mechanik 1, Statik*. 14. Auflage, Springer Vieweg, Berlin 2019, Beispiel 5.3 (Superposition), S. 122, nur Lastfall 1 und 2 (ohne Moment M0, das die Rechenmodule nicht kennen). Das Buch rechnet mit Buchstaben. Die Zahlenwerte sind von uns gewählt; der Sollwert ist die mit 30 Stellen ausgewertete Formel des Buchs.
+
+Eingaben: a = 1 m, Träger 4a = 4 m lang, Lager A bei 0 und Lager B bei 4a, Einzellast F = 10 kN bei 3a, Streckenlast q0 = 4 kN/m von 0 bis 2a. Formeln des Buchs: A = F/4 + 3·q0·a/2, B = 3F/4 + q0·a/2.
 
 | Größe | Soll (laut Quelle) | Ist | Abweichung (absolut) | Abweichung (relativ) |
 |---|---|---|---|---|
-| TODO | TODO | TODO | TODO | TODO |
+| A | 8,5 kN | 8,5 kN | 0 kN | 0 % |
+| B | 9,5 kN | 9,5 kN | 0 kN | 0 % |
 
-**Tabelle 2:** Beispiel aus der Quelle (noch auszufüllen). Der Test `test_auflager_lehrbuchbeispiel` in `test_themen.py` meldet diesen Punkt als „OFFEN“, bis die Werte eingetragen sind.
+**Tabelle 2:** Beispiel aus der Quelle. Der Test `test_auflager_lehrbuchbeispiel` in `test_themen.py` führt den Fall ohne Oberfläche aus.
 
 ### 2.3 Weitere Fälle
 
@@ -96,13 +99,17 @@ Handrechnung als Foto: *Anlage A2 (noch einfügen)*
 
 ### 3.2 Testfall 2: Beispiel aus Vorlesung oder Lehrbuch
 
-*Offen.* Quelle (Titel, Autor, Auflage, Seite und Aufgabennummer): TODO
+Quelle: Gross, D.; Hauger, W.; Schröder, J.; Wall, W. A.: *Technische Mechanik 1, Statik*. 14. Auflage, Springer Vieweg, Berlin 2019, Beispiel 4.7 (gleichschenkliges Dreieck mit Kreisloch), S. 105 f. und Tab. 4.1. Das Buch rechnet mit Buchstaben. Die Zahlenwerte sind von uns gewählt; der Sollwert ist die mit 30 Stellen ausgewertete Formel des Buchs.
+
+Eingaben: Dreieck mit den Punkten (0|0), (8|0), (4|6) (Grundseite a = 8 m, Höhe h = 6 m), Kreisloch r = 1 m mit Mittelpunkt (4|1,5) (h/4 über der Grundseite) als Aussparung. Formel des Buchs: y_s = (y1·A1 − y2·A2) / (A1 − A2) mit A1 = a·h/2, y1 = h/3, A2 = π·r², y2 = h/4; wegen der Symmetrie ist x_s = a/2.
 
 | Größe | Soll (laut Quelle) | Ist | Abweichung (absolut) | Abweichung (relativ) |
 |---|---|---|---|---|
-| TODO | TODO | TODO | TODO | TODO |
+| A | 20,8584 m² | 20,8584 m² | 0 m² | 0 % |
+| x_s | 4 m | 4 m | 0 m | 0 % |
+| y_s | 2,0753 m | 2,0753 m | 0 m | 0 % |
 
-**Tabelle 5:** Beispiel aus der Quelle (noch auszufüllen). Der Test `test_schwerpunkt_lehrbuchbeispiel` meldet diesen Punkt als „OFFEN“.
+**Tabelle 5:** Beispiel aus der Quelle. Der Test `test_schwerpunkt_lehrbuchbeispiel` führt den Fall ohne Oberfläche aus.
 
 ### 3.3 Weitere Fälle
 
@@ -184,14 +191,18 @@ Handrechnung als Foto: *Anlage A4 (noch einfügen)*
 
 ### 4.3 Testfall 2: Beispiel aus Vorlesung oder Lehrbuch
 
-*Offen, je eines für die schiefe Ebene und die Seilreibung.* Quelle (Titel, Autor, Auflage, Seite und Aufgabennummer): TODO
+Quelle: Gross, D.; Hauger, W.; Schröder, J.; Wall, W. A.: *Technische Mechanik 1, Statik*. 14. Auflage, Springer Vieweg, Berlin 2019. Das Buch rechnet mit Buchstaben. Die Zahlenwerte sind von uns gewählt; der Sollwert ist die mit 30 Stellen ausgewertete Formel des Buchs.
+
+- Schiefe Ebene: Gl. (9.5), S. 250 (Haftungswinkel): tan ρ0 = μ0. Der Grenzwinkel der Haftung ist ρ0. Gewählt: μ0 = 0,3.
+- Seilreibung: Euler-Eytelweinsche Formel, Gl. (9.8) bis (9.11), S. 260 f. Im Buch heißt die größere Seilkraft S2, bei uns S1. Gewählt: μ = 0,3, Umschlingungswinkel 180° (= π), kleinere Kraft 100 N.
 
 | Teilaufgabe | Größe | Soll (laut Quelle) | Ist | Abweichung (absolut) | Abweichung (relativ) |
 |---|---|---|---|---|---|
-| Schiefe Ebene | TODO | TODO | TODO | TODO | TODO |
-| Seilreibung | TODO | TODO | TODO | TODO | TODO |
+| Schiefe Ebene | α_G | 16,6992° | 16,6992° | 0° | 0 % |
+| Seilreibung | S1 | 256,6332 N | 256,6332 N | 0 N | 0 % |
+| Seilreibung | S2 | 100 N | 100 N | 0 N | 0 % |
 
-**Tabelle 9:** Beispiele aus den Quellen (noch auszufüllen). Die Tests `test_reibung_ebene_lehrbuchbeispiel` und `test_reibung_seil_lehrbuchbeispiel` melden diese Punkte als „OFFEN“.
+**Tabelle 9:** Beispiele aus der Quelle. Die Tests `test_reibung_ebene_lehrbuchbeispiel` und `test_reibung_seil_lehrbuchbeispiel` führen die Fälle ohne Oberfläche aus. Zusätzlich prüft der erste Test, dass der Körper bei 16° haftet und bei 17° gleitet.
 
 ### 4.4 Weitere Fälle
 
@@ -248,11 +259,11 @@ Die folgende Liste zeigt zehn fehlerhafte Eingaben und die Meldungen, die das Re
 
 ## 7. Zusätzliche Absicherung der Rechenmodule
 
-Neben den Handrechnungen und den Tests in `test_themen.py` (89 Tests) wurden die Module auf weitere Arten geprüft. Die Skripte liegen im Ordner `Pruefskripte/` (`orakel.py`, `mutation.py`, `fuzz.py`, `vergleich_shapely.py`, `stil.py`; Voraussetzung `pip install mpmath shapely`).
+Neben den Handrechnungen und den Tests in `test_themen.py` (93 Tests) wurden die Module auf weitere Arten geprüft. Die Skripte liegen im Ordner `Pruefskripte/` (`orakel.py`, `mutation.py`, `fuzz.py`, `vergleich_shapely.py`, `stil.py`; Voraussetzung `pip install -r Pruefskripte/requirements-pruef.txt`).
 
 **Vergleich mit unabhängiger Rechnung.** `orakel.py` erzeugt je Thema 3 000 zufällige Aufgaben mit Zahlen in Punkt- und Kommaschreibung und rechnet sie unabhängig vom Modul nach: Auflager und die Rechtecke und Dreiecke des Schwerpunkts mit exakten Brüchen (`fractions`), Kreise und Reibung mit 50 Stellen Genauigkeit (`mpmath`). Zusätzlich werden 3 000 Übungsaufgaben erzeugt, mit der exakten Lösung beantwortet und geprüft. Ergebnis: keine Abweichung der Ergebnisse, Hinweise, Stati und Rechenwege; die größte relative Abweichung betrug bei Auflager 1,4·10⁻¹³, beim Schwerpunkt 9,6·10⁻¹⁴ und bei der Reibung 2,7·10⁻¹⁴ (Ziel Z2: höchstens 0,1 %).
 
-**Mutationstest.** `mutation.py` ändert im Code je eine Stelle (Rechenzeichen, Vergleich, Zahl, Wahrheitswert) und prüft, ob die Tests den Fehler bemerken. Von 337 gültigen Änderungen in `auflager.py`, `schwerpunkt.py`, `reibung.py` und `hilfen.py` bemerkten die Tests zuerst 285. Die übrigen Fälle zeigten acht echte Lücken, zum Beispiel nicht geprüfte Nummern in Fehlermeldungen, die Schwelle für flache Dreiecke bei schräger langer Seite und den Rand des Übungsbereichs. Dafür wurden Tests ergänzt; danach bemerken die Tests 316 von 337 Änderungen. Die verbleibenden 21 Änderungen betreffen Grenzfälle ohne Auswirkung (zum Beispiel `<` statt `<=` genau an einer Toleranzgrenze) oder Standardwerte, die nie verwendet werden.
+**Mutationstest.** `mutation.py` ändert im Code je eine Stelle (Rechenzeichen, Vergleich, Zahl, Wahrheitswert) und prüft, ob die Tests den Fehler bemerken. Der Stand wurde nach den Änderungen vom 10.12.2026 neu gemessen: Von 349 gültigen Änderungen in `auflager.py` (104), `schwerpunkt.py` (104), `reibung.py` (80) und `hilfen.py` (61) bemerken die Tests 332; 17 überleben. Frühere Läufe zeigten echte Lücken, zum Beispiel nicht geprüfte Nummern in Fehlermeldungen, die Schwelle für flache Dreiecke bei schräger langer Seite, den Rand des Übungsbereichs, die Stellenzahl im Rechenweg der Seilreibung, die Suche nach der nötigen Stellenzahl beim Vergleich zweier Kräfte, die Mindestschwelle der Warnung bei negativen Auflagerkräften und die Anzeige sehr großer Zahlen. Dafür wurden Tests ergänzt. Die 17 überlebenden Änderungen betreffen Grenzfälle ohne Auswirkung (zum Beispiel `<` statt `<=` genau an einer Toleranzgrenze), Standardwerte, die nie verwendet werden (`aussparung=False` in den Klassen), die Startwerte von Summen, die nur die Größenordnung der Warnschwelle beeinflussen, und Rechengenauigkeiten, die gleich wirken (`prec=400` statt 401). Ein Lauf ist mit `MUTATION_PROZESSE=2` auch auf einem langsamen Rechner möglich; Läufe, die das Zeitlimit von 30 Sekunden überschreiten, werden getrennt als „zeitlimit“ ausgewiesen.
 
 **Zufallseingaben (Fuzzing).** `fuzz.py` gibt den Modulen 6 × 40 000 Mal veränderte oder völlig sinnlose Eingaben (fehlende Felder, Text, `None`, Listen, `inf`, `nan`, Zahlen bis 10⁴⁰⁰, überlange Ziffernfolgen). Erwartet wird immer eine ordentliche Antwort mit `ok`, endliche Werte bei Erfolg und ein Rechenweg genau dann, wenn die Eingabe gültig ist. Das Skript fand einen echten Fehler: Das Schwerpunktmodul brach bei extrem großen Dreieckskoordinaten (10³⁰⁸) und bei einem extrem großen Kreisradius mit einem `OverflowError` ab, weil `** 2` bei Gleitkommazahlen eine Ausnahme statt `inf` liefert. Die Rechnung wurde auf Produkte umgestellt, jetzt erscheint die Meldung „zu groß“; ein Test sichert den Fall ab. Danach ergaben alle Läufe keine Probleme.
 
@@ -266,6 +277,7 @@ Neben den Handrechnungen und den Tests in `test_themen.py` (89 Tests) wurden die
 
 ## 8. Offene Punkte
 
-- Beispiele aus Vorlesung oder Lehrbuch mit Quelle für Auflager, Schwerpunkt, schiefe Ebene und Seilreibung (Abschnitte 2.2, 3.2, 4.3)
 - Fotos der Handrechnungen als Anlage A1 bis A4
+- Quelle für die Erklärung „Kragarm“ (das Lehrbuch nennt nur den Kragträger, also den einseitig eingespannten Balken); Vorlesungsskript prüfen
+- Beispiele aus dem Vorlesungsskript als zusätzliche Quelle (optional)
 - Prüfung der Fehlermeldungen von Tabelle 12 in der Oberfläche

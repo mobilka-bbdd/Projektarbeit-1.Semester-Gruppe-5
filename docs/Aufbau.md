@@ -2,7 +2,7 @@
 
 Projekt: Interaktives Rechen- und Lerntool für Technische Mechanik  
 Modul: M05 Programmieren, BD1, THWS, WS 2026/27  
-Stand: 09.12.2026
+Stand: 10.12.2026
 
 ## 1. Gliederung des Programms
 
@@ -40,6 +40,7 @@ flowchart LR
 | `themen/reibung.py` | Haftung und Reibung (schiefe Ebene, Seilreibung): Prüfung, Berechnung, Rechenweg | Maksym Afonin |
 | `hilfen.py` | Gemeinsame Funktionen: Zahlen einlesen, `seed` prüfen, Zahlen anzeigen, Bausteine für Fehler- und Ergebnisformate | Maksym Afonin |
 | `test_themen.py` | Automatische Tests der Rechenmodule und von `hilfen.py`; läuft ohne Oberfläche | Maksym Afonin |
+| `Pruefskripte/` | Zusätzliche Prüfungen der Rechenmodule (Orakel, Mutationstest, Fuzzing, Vergleich mit shapely, Stilprüfung); eigene Pakete in `requirements-pruef.txt` | Maksym Afonin |
 | `requirements.txt` | Benötigte Bibliotheken (Flask, matplotlib) | beide |
 | `README.md` | Themen, Installation, Start, Bedienung, Anleitung zum Ergänzen eines Themas | beide |
 | `docs/`, `Notizen/` | Dokumentation (u. a. Konzept, Aufbau, Umsetzung, Validierung) und Notizen zu den Themen; `Notizen/Datenformat.md` | beide |
@@ -74,8 +75,8 @@ Wenn ein Thema nur die vorhandenen Feldarten und Rückgabeformate verwendet, ist
 | Teil | Stand (09.12.2026) |
 |---|---|
 | `Notizen/Datenformat.md` (Version 0.3.12) | vereinbart |
-| `hilfen.py`, `themen/auflager.py`, `schwerpunkt.py`, `reibung.py` | umgesetzt und automatisch getestet (`test_themen.py`, 89 Tests) |
-| Prüfung gegen Handrechnungen | siehe `docs/Validierung.md`; Lehrbuchbeispiele mit Quelle noch offen |
+| `hilfen.py`, `themen/auflager.py`, `schwerpunkt.py`, `reibung.py` | umgesetzt und automatisch getestet (`test_themen.py`, 93 Tests) |
+| Prüfung gegen Handrechnungen | siehe `docs/Validierung.md`; Lehrbuchbeispiele mit Quelle sind eingetragen (Gross u. a., Technische Mechanik 1) |
 | `app.py`, `grafik.py`, Vorlagen | Oberfläche für alle drei Themen läuft; Funktionsprüfung im Browser (Datenformat 11.2) noch offen |
 | `README.md`, `requirements.txt` | Entwurf vorhanden, einzelne Angaben noch zu ergänzen |
 

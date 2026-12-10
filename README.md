@@ -224,6 +224,7 @@ Aus der Python-Standardbibliothek werden unter anderem `math`, `random`,
 | templates/       | HTML-Vorlagen der Oberfläche                                                   |
 | static/          | Stylesheet und kleines Skript der Oberfläche                                   |
 | test_themen.py   | Automatisierte Tests ohne Benutzeroberfläche                                   |
+| Pruefskripte/    | Zusätzliche Prüfungen der Rechenmodule (Orakel, Mutationstest, Fuzzing, Stil); eigene Pakete in `requirements-pruef.txt`, für den Betrieb nicht nötig |
 | requirements.txt | Benötigte Python-Pakete                                                        |
 | README.md        | Projektübersicht und Anleitung                                                 |
 | docs/            | Projektdokumentation und zugehörige Abbildungen                                |
@@ -254,7 +255,11 @@ python test_themen.py
 ```
 
 Die Ausgabe zeigt für die Validierungsfälle Soll, Ist und Abweichung.
-Am Ende werden offene Punkte aufgelistet, z. B. fehlende Lehrbuchbeispiele.
+Am Ende werden offene Punkte aufgelistet (z. B. noch fehlende Quellen).
+
+Zusätzliche Prüfungen der Rechenmodule liegen in `Pruefskripte/` (Beschreibung
+in docs/Validierung.md, Abschnitt 7). Ihre Pakete stehen in
+`Pruefskripte/requirements-pruef.txt` und werden nur dafür gebraucht.
 
 Validierungsnachweise: TODO: Ablageort und Links ergänzen
 (Tabellen in docs/Validierung.md, Handrechnungen als Anlage).
@@ -326,8 +331,23 @@ Rechner nachvollziehen.
 
 TODO: Link zur fertigen Projektdokumentation ergänzen.
 
-TODO: Verwendete Fachliteratur und weitere fachliche Quellen
-mit nachvollziehbaren Angaben ergänzen.
+### Fachliteratur
+
+- Gross, D.; Hauger, W.; Schröder, J.; Wall, W. A.: *Technische Mechanik 1,
+  Statik*. 14. Auflage, Springer Vieweg, Berlin 2019.
+  DOI: [10.1007/978-3-662-59157-4](https://doi.org/10.1007/978-3-662-59157-4)
+  (Beispiele und Formeln für die Validierung, Seitenangaben in
+  `docs/Validierung.md` und in den Erklärungen im Auflager-Modul)
+- Gross, D.; Ehlers, W.; Wriggers, P.; Schröder, J.; Müller, R.: *Formeln und
+  Aufgaben zur Technischen Mechanik 1, Statik*. 13. Auflage, Springer Vieweg,
+  Berlin 2021 (zum Nachschlagen von Aufgabenstellungen)
+
+Die Bücher wurden über die Bibliothek der THWS genutzt. Sie liegen nicht im
+Repository; Seiten, Abbildungen und Texte daraus werden nicht übernommen.
+Aus den Beispielen verwenden wir nur die Formeln und selbst gewählte Zahlen.
+
+TODO: Weitere fachliche Quellen (Vorlesungsskript) mit nachvollziehbaren
+Angaben ergänzen.
 
 ## 15. Einsatz von KI
 

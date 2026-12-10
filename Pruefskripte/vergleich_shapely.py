@@ -3,6 +3,8 @@
 # vielen Ecken), die Bibliothek bildet Vereinigung und Differenz und liefert
 # Fläche und Schwerpunkt. Aufruf: python Pruefskripte/vergleich_shapely.py <Projektordner> <Anzahl>
 import sys, random
+if len(sys.argv) < 3:
+    sys.exit("Aufruf: python Pruefskripte/vergleich_shapely.py <Projektordner> <Anzahl>")
 sys.path.insert(0, sys.argv[1])
 from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union

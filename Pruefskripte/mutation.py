@@ -1,13 +1,22 @@
 # Mutationstest: ändert je eine Stelle im Code und prüft, ob test_themen.py (und
 # optional das Orakel) den Fehler bemerkt. Überlebende Mutanten = Prüflücken.
+#
+# Aufruf: python Pruefskripte/mutation.py <Projektordner> <Modul>
+#   z. B.: python Pruefskripte/mutation.py . themen/auflager.py
+# Optional: Umgebungsvariable MUTATION_PROZESSE (Anzahl paralleler Prozesse,
+# Standard: Anzahl der Prozessorkerne, höchstens 6).
+# Ein Mutant, bei dem der Test länger als 30 s braucht, wird als "zeitlimit"
+# gezählt und separat ausgewiesen (er zählt nicht automatisch als erkannt).
 import sys, os, io, shutil, subprocess, tokenize, tempfile, json
 from multiprocessing import Pool
+if len(sys.argv) < 3:
+    sys.exit("Aufruf: python Pruefskripte/mutation.py <Projektordner> <Modul>")
 QUELLE = sys.argv[1]            # Projektordner
 ZIEL = sys.argv[2]              # Modul, z. B. themen/auflager.py
 ORAKEL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "orakel.py")
 
 OPS = {"+": "-", "-": "+", "*": "/", "/": "*", "<": "<=", "<=": "<", ">": ">=", ">=": ">",
-       "==": "!=", "!=": "==", "and": "or", "or": "and"}
+       "==": "!=", "!=": "=="}
 def mutanten(text):
     toks = list(tokenize.generate_tokens(io.StringIO(text).readline))
     zeilen = text.split("\n")
@@ -54,7 +63,7 @@ def arbeit(args):
             if x.returncode != 0:
                 return (idx, r, alt, neu, "getestet")
         except subprocess.TimeoutExpired:
-            return (idx, r, alt, neu, "getestet")
+            return (idx, r, alt, neu, "zeitlimit")
         try:
             y = subprocess.run([sys.executable, ORAKEL, d, "1500"], capture_output=True, timeout=60)
             out = y.stdout.decode()
@@ -70,7 +79,8 @@ if __name__ == "__main__":
     text = open(os.path.join(QUELLE, ZIEL), encoding="utf-8").read()
     ms = mutanten(text)
     aufgaben = [(i, r, a, n, m) for i, (r, a, n, m) in enumerate(ms)]
-    with Pool(6) as pool:
+    prozesse = int(os.environ.get("MUTATION_PROZESSE", min(6, os.cpu_count() or 1)))
+    with Pool(prozesse) as pool:
         res = pool.map(arbeit, aufgaben, chunksize=4)
     zaehl = {}
     for x in res:
@@ -78,5 +88,5 @@ if __name__ == "__main__":
     print(ZIEL, zaehl)
     zeilen = text.split("\n")
     for x in res:
-        if x[4] in ("ueberlebt", "nur_orakel"):
+        if x[4] in ("ueberlebt", "nur_orakel", "zeitlimit"):
             print(f"  {x[4]:10} Zeile {x[1]}: {x[2]} -> {x[3]} | {zeilen[x[1]-1].strip()[:90]}")

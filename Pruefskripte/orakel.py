@@ -1,12 +1,22 @@
 # Unabhängige Prüfung der drei Module mit exakter Arithmetik (Fraction)
 # und hoher Genauigkeit (mpmath). Ruft die Module nur über die öffentliche
 # Schnittstelle auf.
+#
+# Aufruf: python Pruefskripte/orakel.py <Projektordner> <Anzahl>
 import sys, random
 from fractions import Fraction as F
+if len(sys.argv) < 3:
+    sys.exit("Aufruf: python Pruefskripte/orakel.py <Projektordner> <Anzahl>")
 sys.path.insert(0, sys.argv[1])
 import mpmath as mp
 mp.mp.dps = 50
 from themen import auflager, schwerpunkt, reibung
+
+# Schwelle für die Gesamtfläche: muss zu FLAECHE_SCHWELLE in themen/schwerpunkt.py
+# passen (wird unten geprüft)
+FLAECHE_SCHWELLE = "1e-9"
+assert float(FLAECHE_SCHWELLE) == schwerpunkt.FLAECHE_SCHWELLE, \
+    "FLAECHE_SCHWELLE im Orakel weicht von schwerpunkt.py ab"
 
 zufall = random.Random(2026)
 fehler = []
@@ -132,7 +142,7 @@ def schwerpunkt_pruefung(n):
             art, ausp = t[0], t[1]
             if art == "rechteck":
                 _, _, x, y, b, h = t
-                A = mp.mpf(b) * mp.mpf(h) if False else mp.mpf(b.numerator) / b.denominator * mp.mpf(h.numerator) / h.denominator
+                A = mp.mpf(b.numerator) / b.denominator * mp.mpf(h.numerator) / h.denominator
                 xs = mp.mpf((x + b / 2).numerator) / (x + b / 2).denominator
                 ys = mp.mpf((y + h / 2).numerator) / (y + h / 2).denominator
             elif art == "dreieck":
@@ -154,7 +164,7 @@ def schwerpunkt_pruefung(n):
         if entartet:
             continue
         erg = schwerpunkt.ermittle_ergebnis_bd1({"teilflaechen": daten_teile})
-        if sa <= betrag * mp.mpf("1e-9"):
+        if sa <= betrag * mp.mpf(FLAECHE_SCHWELLE):
             if erg["ok"]:
                 melde("Schwerpunkt", f"Fläche {sa} sollte abgelehnt werden: {daten_teile}")
             continue
@@ -221,8 +231,6 @@ def reibung_pruefung(n):
         k = mp.mpf(kraft.numerator) / kraft.denominator
         fak = mp.e ** (mp.mpf(mu.numerator) / mu.denominator * mp.radians(mp.mpf(phi.numerator) / phi.denominator))
         s1, s2 = (k, k / fak) if bek == "S1" else (k * fak, k)
-        if s1 < k and bek == "S1":
-            pass
         if not erg["ok"]:
             melde("Reibung", f"Seil unerwartet Fehler {erg['fehler']} {daten}"); continue
         w = {e["name"]: e["wert"] for e in erg["ergebnisse"]}

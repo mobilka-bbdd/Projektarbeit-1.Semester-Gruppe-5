@@ -7,6 +7,8 @@
 # Aufruf: python Pruefskripte/stil.py <Projektordner>
 import ast, io, os, sys, tokenize
 
+if len(sys.argv) < 2:
+    sys.exit("Aufruf: python Pruefskripte/stil.py <Projektordner>")
 ordner = sys.argv[1]
 module = [os.path.join("themen", n) for n in sorted(os.listdir(os.path.join(ordner, "themen")))
           if n.endswith(".py") and n != "__init__.py"] + ["hilfen.py"]
