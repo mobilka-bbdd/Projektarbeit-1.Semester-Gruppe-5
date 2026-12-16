@@ -15,12 +15,15 @@
 #   5. Berechnung:     ermittle_ergebnis_bd1
 #   6. Rechenweg:      ermittle_rechenweg_bd1
 #
-# Für dieses Thema gibt es keine Skizze im Modul und keinen Übungsmodus.
+# Für dieses Thema gibt es keine Skizze im Modul und keinen Übungsmodus,
+# aber Erklärungen und Mini-Test für den Theorie-Bereich (ERKLAERUNGEN,
+# MINI_TEST, Entwurf).
 # Hilfsfunktionen für Zahlen und Rückgabeformate stehen in hilfen.py.
 
 import math
 
 from hilfen import (
+    QUELLE_BUCH,
     ergebnis_eintrag,
     fehler_antwort,
     fehler_eintrag,
@@ -97,6 +100,99 @@ DREIECK_SCHWELLE = 1e-12
 # Rechenfehler wächst mit 1 / Verhältnis (bei 1e-9 etwa 1e-7 mal Koordinate;
 # bei 1e-12 wäre es etwa 1e-4 mal Koordinate und damit sichtbar).
 FLAECHE_SCHWELLE = 1e-9
+
+
+# Erklärungen für den Theorie-Bereich (gleiches Format wie im Auflager-Modul).
+# Die Seitenangaben beziehen sich auf QUELLE_BUCH (Kapitel 4, Schwerpunkt).
+ERKLAERUNGEN = [
+    {"begriff": "Flächenschwerpunkt",
+     "text": ("Der Flächenschwerpunkt S ist der Punkt einer ebenen Fläche, in "
+              "dem man sich die ganze Fläche vereint denken kann, ohne dass "
+              "sich die statische Wirkung ändert. Er wird durch die "
+              "Koordinaten x_s und y_s angegeben. Man erhält sie, indem man "
+              "die Lage aller Flächenelemente über die Fläche mittelt."),
+     "quelle": QUELLE_BUCH + ", S. 97 (Abschn. 4.3, Gl. 4.11) und S. 109 "
+               "(Zusammenfassung)"},
+    {"begriff": "Symmetrie und Schwerachsen",
+     "text": ("Eine Achse durch den Schwerpunkt heißt Schwerachse. "
+              "Symmetrieachsen sind Schwerachsen, der Schwerpunkt liegt also "
+              "auf jeder Symmetrieachse. Deshalb liegt er bei einem Rechteck "
+              "in der Mitte und bei einem Kreis im Mittelpunkt."),
+     "quelle": QUELLE_BUCH + ", S. 98 f. (Abschn. 4.3)"},
+    {"begriff": "Zusammengesetzte Flächen",
+     "text": ("Besteht eine Fläche aus Teilflächen A_i mit bekannten "
+              "Schwerpunkten (x_i, y_i), braucht man keine Integrale: "
+              "x_s = Σ(x_i · A_i) / ΣA_i und y_s = Σ(y_i · A_i) / ΣA_i. Die "
+              "Summen laufen über alle Teilflächen."),
+     "quelle": QUELLE_BUCH + ", S. 99 (Abschn. 4.3, Gl. 4.13)"},
+    {"begriff": "Aussparung (negative Fläche)",
+     "text": ("Ein Ausschnitt in einer Fläche wird als „negative“ Fläche "
+              "behandelt: Die Teilfläche geht mit −A_i in die Summen ein, "
+              "ihr Schwerpunkt ist der der ausgesparten Form. Die Gesamtfläche "
+              "ΣA_i muss positiv bleiben, sonst bleibt keine Fläche übrig."),
+     "quelle": QUELLE_BUCH + ", S. 99 (Abschn. 4.3) und Beispiel 4.7, "
+               "S. 105 f."},
+    {"begriff": "Schwerpunkt eines Dreiecks",
+     "text": ("Der Schwerpunkt eines Dreiecks mit den Eckpunkten (x_1, y_1), "
+              "(x_2, y_2), (x_3, y_3) ist der Mittelwert der Eckpunkte: "
+              "x_s = (x_1 + x_2 + x_3) / 3 und y_s = (y_1 + y_2 + y_3) / 3. "
+              "Die Fläche folgt aus den Koordinaten: "
+              "A = ½ · |(x_2 − x_1) · (y_3 − y_1) − (x_3 − x_1) · "
+              "(y_2 − y_1)|."),
+     "quelle": QUELLE_BUCH + ", S. 106 (Tab. 4.1, beliebiges Dreieck)"},
+]
+
+
+# Mini-Test für den Theorie-Bereich: drei Fragen mit je drei Antworten, genau
+# eine ist richtig. "richtig" ist die Nummer der richtigen Antwort in
+# "optionen" (ab 0). "begruendungen" erklärt zu jeder Antwort, warum sie
+# stimmt oder nicht. "begriff" nennt die Erklärung in ERKLAERUNGEN, in der
+# die Antwort nachzulesen ist (dort steht auch die Quelle).
+MINI_TEST = [
+    {"frage": ("Ein Rechteck hat zwei Symmetrieachsen. Wo liegt sein "
+               "Flächenschwerpunkt?"),
+     "optionen": ["In einer Ecke des Rechtecks.",
+                  "Im Schnittpunkt der beiden Symmetrieachsen.",
+                  "In der Mitte der längeren Seite."],
+     "richtig": 1,
+     "begruendungen": [
+         ("Falsch. Eine Ecke liegt auf keiner Symmetrieachse. Der "
+          "Schwerpunkt muss aber auf jeder Symmetrieachse liegen."),
+         ("Richtig. Symmetrieachsen sind Schwerachsen. Der Schwerpunkt "
+          "liegt deshalb auf beiden Achsen, also in ihrem Schnittpunkt, der "
+          "Mitte des Rechtecks."),
+         ("Falsch. Dieser Punkt liegt nur auf einer der beiden "
+          "Symmetrieachsen. Der Schwerpunkt liegt auf beiden.")],
+     "begriff": "Symmetrie und Schwerachsen"},
+    {"frage": ("Eine Fläche hat eine Aussparung. Wie geht die Aussparung in "
+               "die Summen für x_s und y_s ein?"),
+     "optionen": ["Mit +A_i, wie jede andere Teilfläche.",
+                  "Gar nicht, die Aussparung wird weggelassen.",
+                  "Mit −A_i, als negative Fläche."],
+     "richtig": 2,
+     "begruendungen": [
+         ("Falsch. Mit +A_i würde die Aussparung die Fläche vergrößern, "
+          "statt Material wegzunehmen."),
+         ("Falsch. Ohne die Aussparung würde man den Schwerpunkt der vollen "
+          "Fläche berechnen. Die fehlende Fläche verschiebt ihn aber."),
+         ("Richtig. Die ausgesparte Form geht mit −A_i und ihrem eigenen "
+          "Schwerpunkt in die Summen ein. Sie nimmt so Fläche weg.")],
+     "begriff": "Aussparung (negative Fläche)"},
+    {"frage": ("Ein Dreieck hat die Eckpunkte (0 | 0), (6 | 0) und (0 | 3) in "
+               "Metern. Wo liegt sein Schwerpunkt?"),
+     "optionen": ["(2 m | 1 m)",
+                  "(3 m | 1,5 m)",
+                  "(6 m | 3 m)"],
+     "richtig": 0,
+     "begruendungen": [
+         ("Richtig. Der Schwerpunkt ist der Mittelwert der Eckpunkte: "
+          "x_s = (0 + 6 + 0) / 3 = 2 m und y_s = (0 + 0 + 3) / 3 = 1 m."),
+         ("Falsch. Das ist die Mitte der längsten Seite, nicht der "
+          "Schwerpunkt. Es wurde durch 2 statt durch 3 geteilt."),
+         ("Falsch. Das ist die Summe der Koordinaten (0 + 6 + 0 und "
+          "0 + 0 + 3). Man muss noch durch 3 teilen.")],
+     "begriff": "Schwerpunkt eines Dreiecks"},
+]
 
 
 # ---------------------------------------------------------------------------

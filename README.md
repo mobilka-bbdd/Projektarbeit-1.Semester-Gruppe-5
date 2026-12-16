@@ -6,8 +6,8 @@ Hochschule: Technische Hochschule Würzburg-Schweinfurt
 Semester: Wintersemester 2026/27
 
 > Entwicklungsstand: Das Projekt befindet sich im Aufbau.
-> Die Rechenmodule aller drei Themen und die Tests sind umgesetzt, die
-> Oberfläche wird noch abgestimmt und geprüft. Abschnitt 5 zeigt den aktuellen Stand.
+> Die Rechenmodule aller drei Themen mit Erklärungen, Mini-Test und Tests sind
+> umgesetzt, die Oberfläche wird noch abgestimmt und geprüft. Abschnitt 5 zeigt den aktuellen Stand.
 
 ## 1. Kurzbeschreibung
 
@@ -44,13 +44,19 @@ Hauptthema: Auflagerreaktionen am Einfeldträger.
 Berechnet werden die Auflagerreaktionen für Einzellasten
 und Gleichstreckenlasten in beliebiger Lage. Es werden Träger
 mit und ohne Kragarm berücksichtigt. Zum Hauptthema gehören außerdem
-eine Systemskizze, Erklärungen mit Quellen und ein Übungsmodus.
+eine Systemskizze, Erklärungen mit Quellen, ein Mini-Test und ein Übungsmodus.
+
+Erweiterung (Datenformat Version 0.4.0): Einzellasten dürfen schräg wirken
+(Winkel zur Trägerachse, ohne Angabe 90°), außerdem gibt es Einzelmomente. Bei
+schrägen Lasten kommt die waagerechte Reaktion A_H im Festlager A als
+zusätzliches Ergebnis hinzu.
 
 ### Schwerpunkt zusammengesetzter Flächen
 
 Berechnet wird der Flächenschwerpunkt für Flächen aus Rechtecken,
 Dreiecken und Kreisen, einschließlich Aussparungen. Aussparungen zählen
 mit negativer Fläche. Die Teilflächen werden tabellarisch dargestellt.
+Eine Skizze zeigt die Teilflächen, ihre Schwerpunkte und den Gesamtschwerpunkt.
 
 ### Haftung und Reibung
 
@@ -60,6 +66,10 @@ ob der Körper haftet oder gleitet, und berechnet den Grenzwinkel
 
 Zusätzlich wird die Seilreibung nach Euler-Eytelwein behandelt:
 aus einer bekannten Seilkraft (S1 oder S2) wird die andere berechnet.
+
+Erweiterung (Datenformat Version 0.4.0): Zur schiefen Ebene kann eine äußere
+Kraft F angegeben werden (parallel zur Ebene oder waagerecht gegen den Hang).
+Das Tool berechnet dann den Bereich von F, in dem der Körper in Ruhe bleibt.
 
 ### Weiterführende Notizen
 
@@ -81,11 +91,13 @@ aus einer bekannten Seilkraft (S1 oder S2) wird die andere berechnet.
 - Ergebnisse mit Einheiten und sinnvoller Rundung
 - Schrittweiser Rechenweg mit Formeln, eingesetzten Zahlen und Zwischenergebnissen
 - Einheitliche Bedienung und Navigation
+- Kurze Erklärungen der Begriffe und Formeln mit Quellen (Buch und Seite)
+- Mini-Test zur Theorie: drei Fragen je Thema mit drei Antworten, genau eine ist richtig, zu jeder Antwort eine Begründung
+- Skizze zu den Eingaben (Träger mit Lasten, Teilflächen mit Schwerpunkt, schiefe Ebene oder Seil)
 
 ### Zusätzlich für das Hauptthema
 
-- Grafik, die sich an die Eingaben anpasst
-- Kurze Erklärungen der Begriffe und Formeln mit Quellen
+- Skizze, die sich an die Eingaben anpasst
 - Übungsaufgaben mit zufälligen, sinnvollen Werten
 - Prüfung der Nutzerantwort mit Toleranz
 - Rückmeldung und Lösungsweg auf Wunsch
@@ -99,6 +111,8 @@ aus einer bekannten Seilkraft (S1 oder S2) wird die andere berechnet.
 - [x] Konzept und messbare Ziele formuliert
 - [x] Use Case und User Flow erstellt
 - [ ] Zwei Oberflächenvarianten entworfen und bewertet
+- [x] Datenformat mit den Erweiterungen (schräge Lasten, Momente, Kraft F, Mini-Test) vereinbart (Version 0.4.0)
+- [x] Erklärungen mit Quellen und Mini-Test in allen drei Themenmodulen
 - [x] Webframework festgelegt (Flask)
 - [x] Rechenmodule aller drei Themen implementiert
 - [x] Automatisierte Tests umgesetzt (`test_themen.py`)
@@ -196,8 +210,10 @@ TODO: Startbefehl und Adresse nach dem Test auf einem zweiten Rechner bestätige
 6. Ergebnisse und Rechenweg ansehen.
 7. Über die Navigation zur Themenübersicht zurückkehren.
 
-Beim Hauptthema gibt es zusätzlich die Reiter „Theorie & Formeln“ und „Übungsmodus“.
-Bei den anderen Themen erscheinen sie ausgegraut.
+Alle Themen haben die Bereiche „Rechnen“ und „Theorie“ (Erklärungen mit
+Quellen und Mini-Test; Entscheidung vom 15.12.2026). Beim Hauptthema gibt es
+zusätzlich den Übungsmodus mit zufälligen Aufgaben. Bei den anderen Themen
+gibt es keinen Übungsmodus.
 
 ### Bildschirmfoto
 
@@ -257,12 +273,18 @@ python test_themen.py
 Die Ausgabe zeigt für die Validierungsfälle Soll, Ist und Abweichung.
 Am Ende werden offene Punkte aufgelistet (z. B. noch fehlende Quellen).
 
+Getestet werden auch die Erweiterungen (schräge Einzellast, Einzelmoment,
+Kraft F auf der schiefen Ebene) sowie Erklärungen und Mini-Test (Format,
+Quellenangaben, richtige Antwort, Begründungen).
+
 Zusätzliche Prüfungen der Rechenmodule liegen in `Pruefskripte/` (Beschreibung
 in docs/Validierung.md, Abschnitt 7). Ihre Pakete stehen in
 `Pruefskripte/requirements-pruef.txt` und werden nur dafür gebraucht.
 
-Validierungsnachweise: TODO: Ablageort und Links ergänzen
-(Tabellen in docs/Validierung.md, Handrechnungen als Anlage).
+Validierungsnachweise: Die Tabellen mit Soll, Ist und Abweichung stehen in
+[docs/Validierung.md](docs/Validierung.md).
+
+TODO: Handrechnungen als Foto in einer Anlage ergänzen und hier verlinken (für Schwerpunkt liegt eine Handrechnung als Bild in `docs/abbildungen/`, siehe `docs/Validierung.md` Abschnitt 3.4).
 
 ## 13. Weiteres Thema ergänzen
 
@@ -281,7 +303,13 @@ Die vorhandenen Themenmodule bleiben unverändert.
    Eingabefelder (Name, Beschriftung, Art, Einheit). Aus ihr baut die
    Oberfläche das Formular. Beispiel: `themen/reibung.py`.
 
-3. Drei Funktionen mit demselben Namen wie in den vorhandenen Modulen
+3. Die Konstanten `ERKLAERUNGEN` (Begriffe mit Quelle) und `MINI_TEST`
+   (drei Fragen mit je drei Antworten, Aufbau in `Notizen/Datenformat.md`,
+   Abschnitt 7.4) ergänzen. Die Quellen stehen zentral in `hilfen.py`
+   (`QUELLE_BUCH`, `QUELLE_AUFGABEN`). Der Übungsmodus (`erstelle_uebung_bd1`,
+   `pruefe_antwort_bd1`) ist nur beim Hauptthema nötig.
+
+4. Drei Funktionen mit demselben Namen wie in den vorhandenen Modulen
    implementieren. Jede erhält ein Dictionary `daten`:
 
    - `pruefe_eingabe_bd1(daten)` wandelt Texte in Zahlen um und prüft sie.
@@ -297,7 +325,7 @@ Die vorhandenen Themenmodule bleiben unverändert.
    Hilfsfunktionen aus `hilfen.py` (`text_zu_zahl`, `fehler_eintrag`,
    `ergebnis_eintrag`, `formatiere_wert`).
 
-4. In app.py im Dictionary `THEMEN` einen Eintrag ergänzen. Er enthält
+5. In app.py im Dictionary `THEMEN` einen Eintrag ergänzen. Er enthält
    die Nummer als Schlüssel sowie `nr`, `name`, `kurz`, `haupt` und `modul`
    (Name der Moduldatei ohne `.py`):
 
@@ -311,22 +339,25 @@ Die vorhandenen Themenmodule bleiben unverändert.
    },
    ```
 
-5. Ein Symbol `templates/icons/<modul>.svg` für die Themenkarte ergänzen,
+6. Ein Symbol `templates/icons/<modul>.svg` für die Themenkarte ergänzen,
    hier `templates/icons/knicken.svg` (Muster: die vorhandenen Dateien
    in diesem Ordner).
 
-6. Mindestens zwei validierte Testfälle in test_themen.py ergänzen
+7. Mindestens zwei validierte Testfälle in test_themen.py ergänzen
    (eine Handrechnung und ein Beispiel mit Quelle) und die Tests ausführen.
 
-7. Anwendung starten und Themenübersicht, Berechnung und Rechenweg prüfen.
+8. Anwendung starten und Themenübersicht, Berechnung und Rechenweg prüfen.
    Die Dokumentation aktualisieren.
 
-TODO: Schritte 4 und 5 mit einem echten Beispielthema auf einem zweiten
+TODO: Schritte 5 und 6 mit einem echten Beispielthema auf einem zweiten
 Rechner nachvollziehen.
 
 ## 14. Dokumentation und Quellen
 
 - [Dokumentationsordner](docs/)
+- [Entwurf der Oberfläche](docs/Entwurf.md)
+- [Validierung](docs/Validierung.md)
+- [Datenformat, Version 0.4.0](Notizen/Datenformat.md)
 - [Ressourcenübersicht](Ressourcen/Ressourcen.md)
 
 TODO: Link zur fertigen Projektdokumentation ergänzen.
@@ -337,7 +368,7 @@ TODO: Link zur fertigen Projektdokumentation ergänzen.
   Statik*. 14. Auflage, Springer Vieweg, Berlin 2019.
   DOI: [10.1007/978-3-662-59157-4](https://doi.org/10.1007/978-3-662-59157-4)
   (Beispiele und Formeln für die Validierung, Seitenangaben in
-  `docs/Validierung.md` und in den Erklärungen im Auflager-Modul)
+  `docs/Validierung.md` und in den Erklärungen der Themenmodule)
 - Gross, D.; Ehlers, W.; Wriggers, P.; Schröder, J.; Müller, R.: *Formeln und
   Aufgaben zur Technischen Mechanik 1, Statik*. 13. Auflage, Springer Vieweg,
   Berlin 2021 (zum Nachschlagen von Aufgabenstellungen)

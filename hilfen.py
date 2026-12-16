@@ -5,6 +5,7 @@
 #   2. Zahlen einlesen:     text_zu_zahl
 #   3. Seed prüfen:         pruefe_seed
 #   4. Zahlen anzeigen:     formatiere_zahl, formatiere_kurz, formatiere_wert
+#   5. Mini-Test:           pruefe_mini_test_antwort
 #
 # Die Regeln stehen im Datenformat (Notizen/Datenformat.md),
 # Abschnitt 3.1 (Funktionen), 4 (Rückgabeformate) und 6 (Zahlen, Rundung).
@@ -20,6 +21,16 @@ ZIFFERN = "0123456789"
 
 # Größter erlaubter Seed (der kleinste ist 0)
 SEED_MAX = 999999
+
+# Lehrbuch, aus dem die Seitenangaben der Erklärungen stammen
+# (Literaturverzeichnis im README). Für alle Themenmodule gemeinsam.
+QUELLE_BUCH = ("Gross, Hauger, Schröder, Wall: Technische Mechanik 1, Statik, "
+               "14. Aufl., Springer Vieweg, 2019")
+
+# Aufgabensammlung zum Lehrbuch (Literaturverzeichnis im README)
+QUELLE_AUFGABEN = ("Gross, Ehlers, Wriggers, Schröder, Müller: Formeln und "
+                   "Aufgaben zur Technischen Mechanik 1, Statik, 13. Aufl., "
+                   "Springer Vieweg, 2021")
 
 # Meldung bei ungültigem Seed (Text aus dem Datenformat, Abschnitt 7.1)
 SEED_FEHLERTEXT = "Die Aufgabe ist ungültig. Bitte eine neue Aufgabe erzeugen."
@@ -311,3 +322,49 @@ def formatiere_wert(wert, einheit="", stellen=None):
     if einheit == "°":
         return text + "°"              # Gradzeichen ohne Leerzeichen
     return text + " " + einheit
+
+
+# ---------------------------------------------------------------------------
+# 5. Mini-Test (Theorie-Bereich)
+# ---------------------------------------------------------------------------
+
+# Anzahl der Antwortmöglichkeiten je Frage (eine richtig, zwei falsch)
+MINI_TEST_OPTIONEN = 3
+
+
+def pruefe_mini_test_antwort(mini_test, frage_nr, option_nr):
+    # Prüft die gewählte Antwort zu einer Frage des Mini-Tests eines Moduls.
+    #
+    # mini_test: die Liste MINI_TEST des Moduls
+    # frage_nr:  Nummer der Frage, 1 bis Anzahl der Fragen (ganze Zahl)
+    # option_nr: Nummer der gewählten Antwort, 1 bis 3 (ganze Zahl)
+    #
+    # Rückgabe bei gültiger Eingabe:
+    #   {"ok": True, "richtig": True/False, "richtige_option": Nummer,
+    #    "begruendung": Text zur gewählten Antwort,
+    #    "begruendung_richtig": Text zur richtigen Antwort}
+    # Sonst die Fehlerantwort (fehler_antwort) mit einer verständlichen Meldung.
+    # Die Nummern zählen ab 1, damit sie zur Anzeige passen. Die Oberfläche
+    # darf die Antworten mischen, wenn sie die Nummern der Daten zurückgibt.
+
+    # Die Nummern müssen ganze Zahlen sein (bool zählt in Python auch als int)
+    if (not isinstance(frage_nr, int) or isinstance(frage_nr, bool)
+            or frage_nr < 1 or frage_nr > len(mini_test)):
+        text = "Die Frage gibt es nicht. Erlaubt sind die Nummern 1 bis " \
+               + str(len(mini_test)) + "."
+        return fehler_antwort([fehler_eintrag("frage_nr", text)])
+    if (not isinstance(option_nr, int) or isinstance(option_nr, bool)
+            or option_nr < 1 or option_nr > MINI_TEST_OPTIONEN):
+        text = "Die Antwort gibt es nicht. Erlaubt sind die Nummern 1 bis " \
+               + str(MINI_TEST_OPTIONEN) + "."
+        return fehler_antwort([fehler_eintrag("option_nr", text)])
+
+    frage = mini_test[frage_nr - 1]
+    richtige_option = frage["richtig"] + 1
+    return {
+        "ok": True,
+        "richtig": option_nr == richtige_option,
+        "richtige_option": richtige_option,
+        "begruendung": frage["begruendungen"][option_nr - 1],
+        "begruendung_richtig": frage["begruendungen"][frage["richtig"]],
+    }

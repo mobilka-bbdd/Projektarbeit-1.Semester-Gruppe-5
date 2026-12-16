@@ -1,6 +1,6 @@
 # Datenformat zwischen Oberfläche und Rechenmodulen
 
-Stand: 09.12.2026 · Version: 0.3.12 · Status: Vereinbart.
+Stand: 16.12.2026 · Version: 0.4.0 · Status: Vereinbart.
 Das Dokument beschreibt geplante Schnittstellen, nicht den aktuellen Stand der Umsetzung.
 
 ## 1. Zweck und Grundsätze
@@ -40,7 +40,8 @@ Die Oberfläche zeigt `fazit` an derselben Stelle oberhalb der Ergebnisse aller 
 | `ermittle_rechenweg_bd1(daten)` | Gleiche Berechnung als Liste von Schritten |
 
 Jedes Modul besitzt außerdem die Konstante `EINGABEFELDER` (Abschnitt 8).
-Nur das Hauptthema hat zusätzlich `erstelle_uebung_bd1`, `pruefe_antwort_bd1` und `ERKLAERUNGEN`.
+Alle Themenmodule haben außerdem `ERKLAERUNGEN` (Begriffe mit Quelle) und `MINI_TEST` (Abschnitt 7.4).
+Nur das Hauptthema hat zusätzlich `erstelle_uebung_bd1` und `pruefe_antwort_bd1`.
 
 ### 3.1 Gemeinsame Funktionen in `hilfen.py`
 
@@ -53,6 +54,8 @@ Nur das Hauptthema hat zusätzlich `erstelle_uebung_bd1`, `pruefe_antwort_bd1` u
 | `formatiere_zahl(wert, stellen=2)` | Rundet nach Abschnitt 6.3 und schreibt mit Dezimalkomma. |
 | `formatiere_kurz(wert, max_stellen=4)` | Kurze Schreibweise ohne überflüssige Nullen für `einsetzen` im Rechenweg. |
 | `formatiere_wert(wert, einheit="", stellen=None)` | Zahl mit Einheit für `anzeige`. |
+| `pruefe_mini_test_antwort(mini_test, frage_nr, option_nr)` | Prüft die gewählte Antwort eines Mini-Tests nach Abschnitt 7.4. |
+| `QUELLE_BUCH`, `QUELLE_AUFGABEN` | Quellenangaben der Lehrbücher (Abschnitt 7.4). |
 | `fehler_eintrag`, `fehler_antwort`, `ergebnis_eintrag` | Bausteine für die Rückgabeformate aus Abschnitt 4. |
 
 Der Vergleich einer Antwort mit dem Sollwert (Toleranz) bleibt in Version 1 im Modul des Hauptthemas, weil nur dieses Modul ihn braucht.
@@ -122,6 +125,7 @@ Bei fehlerhaften Eingaben liefern `pruefe_eingabe_bd1` und `ermittle_ergebnis_bd
 - Alle nötigen Zwischenschritte stehen im Rechenweg.
 - Bei fehlerhaften Eingaben ist die Liste leer. Die Oberfläche zeigt dann die Fehler aus `ermittle_ergebnis_bd1`.
 - Alle Themen werden gleich dargestellt.
+- Die Zahl der Schritte hängt von den Eingaben ab (z. B. bei schrägen Lasten, Momenten und den beiden Kraftrichtungen der schiefen Ebene). Die Oberfläche zeigt die Liste unverändert an.
 
 ## 6. Zahlen, Einheiten, Rundung
 
@@ -168,7 +172,7 @@ Die Einheiten stehen als `einheit` in `EINGABEFELDER` und in `ergebnisse`. Einhe
 
 ### 7.1 Auflagerreaktionen (`themen/auflager.py`, Hauptthema)
 
-Modell: gerader statisch bestimmter Träger, Festlager A links von Loslager B, nur senkrechte Lasten. Die x-Achse beginnt am linken Trägerende. Lasten nach unten und Auflagerkräfte nach oben sind positiv.
+Modell: gerader statisch bestimmter Träger, Festlager A links von Loslager B. Die Lasten wirken senkrecht oder (freiwillig) unter einem Winkel; dazu kommen Einzelmomente. Die x-Achse beginnt am linken Trägerende. Lasten nach unten und Auflagerkräfte nach oben sind positiv.
 
 ```python
 daten = {
@@ -176,11 +180,19 @@ daten = {
     "lager_a": 0,
     "lager_b": 6,
     "einzellasten": [{"kraft": 10, "position": 2}],
-    "streckenlasten": [{"q": 5, "von": 0, "bis": 4}]
+    "streckenlasten": [{"q": 5, "von": 0, "bis": 4}],
+    "momente": [{"moment": 5, "position": 6}]
 }
 ```
 
-Pflicht sind `laenge`, `lager_a` und `lager_b`. Die beiden Lastlisten dürfen fehlen oder leer sein (Standard `[]`). Liegt ein Lager nicht am Trägerende, entsteht ein Kragarm.
+Pflicht sind `laenge`, `lager_a` und `lager_b`. Die Listen `einzellasten`, `streckenlasten` und `momente` dürfen fehlen oder leer sein (Standard `[]`). Liegt ein Lager nicht am Trägerende, entsteht ein Kragarm.
+
+Schräge Einzellast und Einzelmoment (neu in Version 0.4.0, beide freiwillig; Eingaben ohne sie liefern dieselben Ergebnisse wie vorher):
+
+- `winkel` (in °, im Listenelement von `einzellasten`, Standard 90): Winkel der Kraft gegen die Trägerachse. 90° ist senkrecht nach unten, 0° zeigt nach rechts, 180° nach links. Erlaubt ist `0 <= winkel <= 180`. Fehlt das Feld oder ist es leer (`None`, `""`), gilt 90°. Eine negative `kraft` kehrt die Richtung um.
+- `momente`: Liste von Einzelmomenten. `moment` in kNm, im Uhrzeigersinn positiv. `position` in m mit `0 <= position <= laenge`. Die Position beeinflusst die Reaktionen nicht, sie wird für die Skizze gebraucht.
+- Zerlegung: `F_y = F · sin(winkel)` (senkrecht, positiv nach unten) und `F_x = F · cos(winkel)` (waagerecht, positiv nach rechts). Bei 0°, 90° und 180° werden die Anteile exakt gesetzt.
+- `daten` in der Antwort enthält `winkel` nur, wenn er angegeben war, und `momente` nur, wenn die Liste angegeben war.
 
 Prüfungen:
 
@@ -195,13 +207,14 @@ Rechenmodell:
 ```text
 Q_i = q_i · (bis_i - von_i)         Ersatzkraft einer Streckenlast
 x_i = (von_i + bis_i) / 2           Lage der Ersatzkraft
-B = [Σ F_i · (x_i - lager_a) + Σ Q_j · (x_j - lager_a)] / (lager_b - lager_a)
-A = Σ F_i + Σ Q_j - B
+B = [Σ F_y,i · (x_i - lager_a) + Σ Q_j · (x_j - lager_a) + Σ M_k] / (lager_b - lager_a)
+A = Σ F_y,i + Σ Q_j - B
+A_H = - Σ F_x,i
 ```
 
-Ergebnisse in dieser Reihenfolge: `A`, `B` (kN). Die horizontale Reaktion ist null, weil nur senkrechte Lasten vorkommen.
+Ergebnisse in dieser Reihenfolge: `A`, `B` (kN), danach `A_H` (kN, positiv nach rechts). `A_H` ist nur vorhanden, wenn mindestens eine Last einen waagerechten Anteil hat; sonst ist die horizontale Reaktion null und es gibt keinen Eintrag.
 
-Eine negative Reaktion wird ausgegeben und erzeugt einen Eintrag in `hinweise`: Bei einem nicht zugfesten Lager wäre Abheben möglich; das Modell prüft das nicht.
+Eine negative Reaktion von `A` oder `B` wird ausgegeben und erzeugt einen Eintrag in `hinweise`: Bei einem nicht zugfesten Lager wäre Abheben möglich; das Modell prüft das nicht. Für die Schwelle zählt ein Moment als Kraft `|M| / (lager_b - lager_a)`. `A_H` löst keine Warnung aus.
 
 ```python
 extra = {
@@ -211,7 +224,7 @@ extra = {
 }
 ```
 
-Die Oberfläche zeichnet die Systemskizze mit matplotlib aus `daten`, `ergebnisse` und `extra`. Die Figur wird mit `Figure` erstellt, nicht mit `pyplot`. Pfeile berücksichtigen das Vorzeichen. Die Zeichenfunktion gehört zur Oberfläche, nicht zu `themen/`.
+Die Oberfläche zeichnet die Systemskizze mit matplotlib aus `daten`, `ergebnisse` und `extra`. Die Figur wird mit `Figure` erstellt, nicht mit `pyplot`. Pfeile berücksichtigen das Vorzeichen und den `winkel`; Momente werden als Kreisbogenpfeil an `position` gezeichnet, `A_H` am Lager A. Die Zeichenfunktion gehört zur Oberfläche, nicht zu `themen/`.
 
 #### Übungsmodus (nur Hauptthema)
 
@@ -274,7 +287,7 @@ ERKLAERUNGEN = [
 ]
 ```
 
-Die Erklärungen behandeln Begriffe, Vorzeichen, Gleichgewichtsbedingungen und Formeln, jeweils mit Quelle (noch zu ergänzen).
+Die Erklärungen behandeln Begriffe, Vorzeichen, Gleichgewichtsbedingungen und Formeln, jeweils mit Quelle (Buch und Seite; zentral in `hilfen.py`, `QUELLE_BUCH` und `QUELLE_AUFGABEN`). Für „Kragarm“ gibt es noch keine Seitenangabe, weil das Lehrbuch den Begriff nicht definiert. `ERKLAERUNGEN` und `MINI_TEST` gibt es in allen drei Themenmodulen (Abschnitt 7.4).
 
 ### 7.2 Schwerpunkt (`themen/schwerpunkt.py`)
 
@@ -332,7 +345,7 @@ Für dieses Thema sind keine Skizze und kein Übungsmodus vorgesehen.
 
 ### 7.3 Haftung und Reibung (`themen/reibung.py`)
 
-`aufgabe` ist Pflicht und wählt die Teilaufgabe: `schiefe_ebene` oder `seilreibung`. Es gilt `g = 9,81 m/s²`.
+`aufgabe` ist Pflicht und wählt die Teilaufgabe: `schiefe_ebene`, `schiefe_ebene_kraft` oder `seilreibung`. Es gilt `g = 9,81 m/s²`.
 
 #### Schiefe Ebene
 
@@ -370,6 +383,41 @@ extra = {"status": "haftet", "grenzfall": False}
 - `fazit` lautet je nach Fall „Der Körper haftet.“, „Der Körper gleitet.“ oder „Der Körper befindet sich im Grenzfall der Haftung.“ oder (Sonderfall) „Es wirken keine Kräfte parallel zur Ebene.“ Der Grenzfall und der Sonderfall erzeugen keinen zusätzlichen Eintrag in `hinweise`.
 - Gleitreibung und Beschleunigung werden nicht berechnet.
 
+#### Schiefe Ebene mit Kraft F (neu in Version 0.4.0)
+
+Zusätzlich zum Gewicht greift eine äußere Kraft F am Körper an. Gesucht ist der Bereich von F, in dem der Körper in Ruhe bleibt.
+
+```python
+{"aufgabe": "schiefe_ebene_kraft", "masse": 10, "winkel": 30, "mu0": 0.4,
+ "kraftrichtung": "parallel"}
+```
+
+Alle Felder sind Pflicht. `masse > 0`, `0 <= winkel <= 90`, `mu0 >= 0`, `kraftrichtung` ist `parallel` oder `waagerecht`. Mit `G = masse · g` gilt:
+
+```text
+parallel:    F_max = G · (sin α + mu0 · cos α)
+             F_min = G · (sin α - mu0 · cos α)
+waagerecht:  F_max = G · (sin α + mu0 · cos α) / (cos α - mu0 · sin α)
+             F_min = G · (sin α - mu0 · cos α) / (cos α + mu0 · sin α)
+```
+
+- `parallel`: F wirkt parallel zur Ebene nach oben. `waagerecht`: F wirkt waagerecht gegen den Hang und erhöht die Normalkraft um `F · sin α`.
+- Ist die rohe untere Grenze `F_min` nicht positiv, haftet der Körper schon ohne Kraft. Dann gilt `kraft_min = 0`.
+- Bei `waagerecht` gibt es keine obere Grenze, wenn `cos α - mu0 · sin α <= 1e-9` ist. Dann fehlt der Eintrag `kraft_max` in `ergebnisse`.
+- Bei 90° wird `cos α` als 0 gesetzt (wie bei der Normalkraft).
+- Fehler: `waagerecht` mit `winkel = 90` und `mu0 = 0` (Feld `mu0`): Die Kraft kann den Körper nicht halten.
+
+| name | Einheit | Bedeutung |
+|---|---|---|
+| `kraft_min` | N | kleinste Kraft F, bei der der Körper noch haftet (mindestens 0) |
+| `kraft_max` | N | größte Kraft F, bei der der Körper noch haftet (fehlt ohne obere Grenze) |
+
+```python
+extra = {"kraftrichtung": "parallel", "begrenzt": True, "haftet_ohne_kraft": False}
+```
+
+`fazit` nennt den Bereich, z. B. „Der Körper haftet, wenn F zwischen 15,07 N und 83,03 N liegt.“ Die Fälle „ohne Kraft“ und „keine obere Grenze“ stehen im `fazit`, nicht in `hinweise`. Die Oberfläche zeigt nur die Ergebnisse, die in der Liste stehen (`kraft_max` kann fehlen).
+
 #### Seilreibung nach Euler-Eytelwein
 
 ```python
@@ -390,6 +438,36 @@ S2 = S1 / faktor
 ```
 
 Ergebnisse: `S1` und `S2` in N, auch die bekannte Kraft. `extra = {"faktor": ..., "alpha_rad": ...}`. Bei `mu = 0` oder `umschlingung = 0` ist der Faktor 1. Ist das Ergebnis nicht darstellbar (Überlauf), gibt es eine Fehlermeldung.
+
+### 7.4 Erklärungen und Mini-Test (alle Themen, neu in Version 0.4.0)
+
+Alle drei Themenmodule haben `ERKLAERUNGEN` (Format wie in 7.1) und `MINI_TEST`. Jede Erklärung nennt ihre Quelle mit Seite. Die Quellen stehen zentral in `hilfen.py`: `QUELLE_BUCH` (Gross, Hauger, Schröder, Wall: Technische Mechanik 1, Statik, 14. Aufl., 2019) und `QUELLE_AUFGABEN` (Formeln und Aufgaben zur Technischen Mechanik 1, 13. Aufl., 2021).
+
+`MINI_TEST` enthält je Thema drei Fragen. Eine Frage hat drei Antworten, genau eine ist richtig, zu jeder Antwort gibt es eine Begründung.
+
+```python
+MINI_TEST = [
+    {"frage": "...",
+     "optionen": ["...", "...", "..."],      # genau 3 verschiedene Antworten
+     "richtig": 1,                            # Nummer der richtigen Antwort (ab 0)
+     "begruendungen": ["Falsch. ...", "Richtig. ...", "Falsch. ..."],  # je Antwort
+     "begriff": "Symmetrie und Schwerachsen"}  # Eintrag in ERKLAERUNGEN zum Nachlesen
+]
+```
+
+- Jede Begründung beginnt mit „Richtig.“ oder „Falsch.“ und steht an der gleichen Stelle wie ihre Antwort in `optionen`.
+- Die Quelle steht nicht in der Frage. `begriff` verweist auf die Erklärung, dort steht sie.
+- Die Oberfläche darf die Antworten mischen. Sie fragt dann mit den Nummern der Daten.
+
+```python
+pruefe_mini_test_antwort(modul.MINI_TEST, frage_nr, option_nr)
+# frage_nr und option_nr zählen ab 1 (wie angezeigt). Rückgabe bei gültigen Nummern:
+{"ok": True, "richtig": False, "richtige_option": 2,
+ "begruendung": "Falsch. ...",               # zur gewählten Antwort
+ "begruendung_richtig": "Richtig. ..."}      # zur richtigen Antwort
+```
+
+Bei einer Nummer außerhalb des Bereichs oder einem Wert, der keine ganze Zahl ist, kommt die Fehlerantwort aus 4.1 (`"ok": False`, Feld `frage_nr` oder `option_nr`). Die Oberfläche braucht eine Route, die beide Nummern entgegennimmt und das Ergebnis anzeigt. Der Theorie-Bereich gilt für alle Themen; nur der Übungsmodus bleibt auf das Hauptthema beschränkt.
 
 ## 8. Eingabefelder für die Oberfläche
 
@@ -429,15 +507,24 @@ EINGABEFELDER = [
     {"name": "einzellasten", "label": "Einzellasten", "art": "liste", "pflicht": False,
      "felder": [
         {"name": "kraft", "label": "Kraft", "art": "zahl", "einheit": "kN"},
-        {"name": "position", "label": "Position", "art": "zahl", "einheit": "m"}]},
+        {"name": "position", "label": "Position", "art": "zahl", "einheit": "m"},
+        {"name": "winkel", "label": "Winkel zur Trägerachse (leer: 90°)",
+         "art": "zahl", "einheit": "°", "pflicht": False}]},
     {"name": "streckenlasten", "label": "Gleichstreckenlasten", "art": "liste",
      "pflicht": False,
      "felder": [
         {"name": "q", "label": "Last q", "art": "zahl", "einheit": "kN/m"},
         {"name": "von", "label": "Anfang", "art": "zahl", "einheit": "m"},
-        {"name": "bis", "label": "Ende", "art": "zahl", "einheit": "m"}]}
+        {"name": "bis", "label": "Ende", "art": "zahl", "einheit": "m"}]},
+    {"name": "momente", "label": "Einzelmomente", "art": "liste", "pflicht": False,
+     "felder": [
+        {"name": "moment", "label": "Moment (im Uhrzeigersinn positiv)",
+         "art": "zahl", "einheit": "kNm"},
+        {"name": "position", "label": "Position", "art": "zahl", "einheit": "m"}]}
 ]
 ```
+
+`pflicht: False` im Unterfeld bedeutet: Das Feld darf leer bleiben. Die Oberfläche reicht den leeren Text weiter. Die Klammer „(leer: 90°)“ im `label` nennt den Standardwert; die Oberfläche darf ihn als blassen Platzhalter im Feld anzeigen.
 
 ### 8.2 Schwerpunkt
 
@@ -476,13 +563,18 @@ EINGABEFELDER = [
 EINGABEFELDER = [
     {"name": "aufgabe", "label": "Aufgabe", "art": "auswahl", "optionen": [
         {"wert": "schiefe_ebene", "text": "Schiefe Ebene"},
+        {"wert": "schiefe_ebene_kraft", "text": "Schiefe Ebene mit Kraft F"},
         {"wert": "seilreibung", "text": "Seilreibung"}]},
     {"name": "masse", "label": "Masse", "art": "zahl", "einheit": "kg",
-     "gilt_fuer": {"aufgabe": "schiefe_ebene"}},
+     "gilt_fuer": {"aufgabe": ["schiefe_ebene", "schiefe_ebene_kraft"]}},
     {"name": "winkel", "label": "Neigungswinkel", "art": "zahl", "einheit": "°",
-     "gilt_fuer": {"aufgabe": "schiefe_ebene"}},
+     "gilt_fuer": {"aufgabe": ["schiefe_ebene", "schiefe_ebene_kraft"]}},
     {"name": "mu0", "label": "Haftreibungskoeffizient", "art": "zahl",
-     "gilt_fuer": {"aufgabe": "schiefe_ebene"}},
+     "gilt_fuer": {"aufgabe": ["schiefe_ebene", "schiefe_ebene_kraft"]}},
+    {"name": "kraftrichtung", "label": "Richtung der Kraft F", "art": "auswahl",
+     "gilt_fuer": {"aufgabe": "schiefe_ebene_kraft"}, "optionen": [
+        {"wert": "parallel", "text": "parallel zur Ebene (nach oben)"},
+        {"wert": "waagerecht", "text": "waagerecht (gegen den Hang)"}]},
     {"name": "mu", "label": "Haftreibungskoeffizient", "art": "zahl",
      "gilt_fuer": {"aufgabe": "seilreibung"}},
     {"name": "umschlingung", "label": "Umschlingungswinkel", "art": "zahl", "einheit": "°",
@@ -507,7 +599,7 @@ THEMEN = {
 ```
 
 - Die Themen stehen nur an dieser Stelle in `app.py`. Themenübersicht und Navigation entstehen daraus.
-- Der Übungsmodus erscheint nur, wenn das Modul `erstelle_uebung_bd1` und `pruefe_antwort_bd1` hat.
+- Der Übungsmodus erscheint nur, wenn das Modul `erstelle_uebung_bd1` und `pruefe_antwort_bd1` hat. Theorie und Mini-Test erscheinen bei jedem Thema, dessen Modul `ERKLAERUNGEN` und `MINI_TEST` hat.
 - Ein weiteres Thema wird ergänzt, indem ein Modul nach diesem Dokument hinzukommt und eingetragen wird. Die vorhandenen Module bleiben unverändert.
 
 ## 10. Entscheidungen und offene Punkte
@@ -516,7 +608,7 @@ THEMEN = {
 
 | Punkt                             | Entscheidung                                                                                                                                                  |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Zustimmung                        | Beide Teammitglieder stimmen Version 0.3 zu (01.12.2026), den Änderungen bis Version 0.3.6 (07.12.2026) sowie den Versionen 0.3.7 bis 0.3.12 (09.12.2026) zu. |
+| Zustimmung                        | Beide Teammitglieder stimmen Version 0.3 zu (01.12.2026), den Änderungen bis Version 0.3.6 (07.12.2026) sowie den Versionen 0.3.7 bis 0.3.12 (09.12.2026) und Version 0.4.0 (16.12.2026) zu. |
 | Aufgabenteilung                   | Die Themenmodule in `themen/` und `hilfen.py` schreibt Maksym Afonin. Die Oberfläche (`app.py`, Vorlagen, Grafik) schreibt das zweite Teammitglied.           |
 | Zuständigkeit für `EINGABEFELDER` | Das Modul beschreibt seine Felder, die Oberfläche rendert sie. Änderungen werden vorher abgesprochen.                                                         |
 | Framework                         | Flask                                                                                                                                                         |
@@ -527,8 +619,9 @@ THEMEN = {
 
 ### 10.2 Noch offen
 
-- Fachquellen und Lehrbuchbeispiele für die Validierung je Thema. Der Stand wird zu Betreuung 02 am 16.12.2026 benötigt.
-- Einträge für `requirements.txt` (Flask, matplotlib und deren Versionen), sobald die Oberfläche läuft.
+- Handrechnungen mit Foto für die Validierung (Auflager A1 bis A4, Schwerpunkt S2 bis S4, Reibung H1 bis H3 und R1 bis R3). Die Lehrbuchbeispiele mit Quelle stehen in `test_themen.py` und in `docs/Validierung.md`.
+- Seitenangabe für die Erklärung „Kragarm“ (das Lehrbuch definiert den Begriff nicht) und eine Erklärung zum Einzelmoment.
+- Einträge für `requirements.txt` (Flask, matplotlib und deren Versionen) mit der Oberfläche abgleichen.
 
 Nicht Teil dieses Dokuments: Konzept, Wireframes, Landingpage, README, Usability-Test und die übrige Dokumentation. Mögliche spätere Erweiterungen: Einheitenwahl, zweite Übungsstufe, Speichern des Lernstands, PDF-Export, Veröffentlichung.
 
@@ -540,6 +633,8 @@ Nicht Teil dieses Dokuments: Konzept, Wireframes, Landingpage, README, Usability
 - Verglichen wird `wert` mit dem Sollwert. Ausgegeben werden Soll, Ist und Abweichung.
 - Je Thema mindestens zwei Fälle: eine Handrechnung und ein Beispiel aus Vorlesung oder Lehrbuch mit Quelle.
 - Zusätzlich: beide Teilaufgaben der Reibung, Träger mit und ohne Kragarm, jede Figurart mit Aussparung, Zahlen mit Punkt und Komma, fehlerhafte Eingaben (leer, Text, negativ, fehlende Felder), Dreieck auf einer Geraden, Grenzfall der Haftung, Sonderfall „keine Kraft“ (0° und `mu0 = 0`), Mindestabstand der Lager (genau 0,5 % der Länge erlaubt, knapp darunter Fehler; Grenze wächst mit der Länge), Seilfaktor 1.
+- Erweiterungen (Version 0.4.0): schräge Einzellast (Beispiel 5.1 im Lehrbuch, 0°, 90° und 180°), Einzelmoment, Superposition, `A_H` nur bei waagerechtem Anteil; Reibung mit Kraft F in beiden Richtungen (Beispiel 9.1 und Aufgabe 8.1, ohne obere Grenze, haftet ohne Kraft, Fehlerfall 90° ohne Reibung).
+- Erklärungen und Mini-Test: Format, Seitenangaben der Quellen, genau eine richtige Antwort, Begründung beginnt mit „Richtig.“ oder „Falsch.“, Zahlenfragen gegen die Rechnung des Moduls, `pruefe_mini_test_antwort` mit gültigen und ungültigen Nummern.
 - Zahlenformat: `"1,234"` und `"1.234"` ergeben 1,234. `"0,5"`, `"0.5"` und `"5"` sind gültig. `".5"`, `",5"`, `"5."`, `"5,"`, `"1.234,5"`, `"1,234.56"`, `"1,2,3"`, `"1_000"`, `"1e3"`, `"1e-3"`, `"5 kN"`, `"25°"`, `"5 %"` und `"−5"` (U+2212) ergeben einen Eingabefehler. Der Wortlaut der Meldung wird nur dort getestet, wo er eine Korrekturhilfe enthält: `.5` („0,5 statt ,5“), `−5` („Minuszeichen“) und der Hinweis „neben dem Feld“ bei `5 kN`, `2,5m`, `-5 kN`, `3 kN/m`, `25°` und `5 %`. `"1 000"`, `"abc"`, `"1e3"`, `"- 5"` und `"5 ,5"` erhalten nur die allgemeine Meldung ohne Hinweis auf die Einheit.
 - Anzeige: Halbwerte werden aufgerundet (`0,125` → „0,13“, `2,675` → „2,68“, `-0,125` → „-0,13“); `-0,001` ergibt „0,00“; Winkel „25,0°“ ohne Leerzeichen, andere Einheiten mit Leerzeichen; `inf` und `nan` ergeben „–“; sehr große Werte (z. B. `1e200`) lösen keine Ausnahme aus.
 - Schwerpunkt: Bei einer Aussparung mit `flaeche = -2 m²` und `x_s = -3 m` steht `a_mal_x = +6 m³` in `extra["tabelle"]`. Ist die Aussparung genauso groß wie die übrige Fläche, entsteht ein Fehler (Gesamtfläche nicht größer als `1e-9 · Σ|A_i|`). Ein dünner Streifen mit einem Flächenverhältnis von `1e-8` bleibt gültig und liefert den Schwerpunkt auf besser als `1e-6` m genau, bei `1e-10` entsteht ein Fehler.
@@ -559,6 +654,14 @@ Die für die Oberfläche zuständige Person prüft diese Fälle manuell. Dafür 
 - [ ] Den Grenzfall der Haftung berechnen: Die Meldung erscheint genau einmal, in `fazit`.
 
 ## 12. Änderungen
+
+### Version 0.4.0 gegenüber 0.3.12
+
+- Abschnitt 7.1 und 8.1: Einzellasten haben das freiwillige Feld `winkel` (Standard 90°). Neue freiwillige Liste `momente`. Neues Ergebnis `A_H`, nur bei waagerechtem Lastanteil. Die Warnung bei negativer Reaktion gilt nur für `A` und `B`. Quelle: Gross et al., Beispiel 5.1 (S. 119 f.).
+- Abschnitt 7.3 und 8.3: neue Teilaufgabe `schiefe_ebene_kraft` mit Feld `kraftrichtung`; `gilt_fuer` von `masse`, `winkel` und `mu0` als Liste; neue Ergebnisse `kraft_min` und `kraft_max`. Quellen: Gross et al., Beispiel 9.1 (S. 252 bis 254) und Formeln und Aufgaben, Aufgabe 8.1 (S. 208).
+- Abschnitt 3, 3.1, 7.4 und 9: `ERKLAERUNGEN` und neu `MINI_TEST` in allen drei Themenmodulen, neue Funktion `hilfen.pruefe_mini_test_antwort`. Der Übungsmodus bleibt auf das Hauptthema beschränkt.
+- Abschnitt 5, 10.1, 10.2, 11.1: Rechenweg mit variabler Schrittzahl, Zustimmung, offene Punkte und Tests angepasst.
+- Der Übungsmodus (`erstelle_uebung_bd1`, `pruefe_antwort_bd1`) bleibt unverändert: eine senkrechte Einzellast.
 
 ### Version 0.3.12 gegenüber 0.3.11
 

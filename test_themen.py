@@ -12,6 +12,7 @@
 import math
 import random
 
+import hilfen
 from themen import auflager, schwerpunkt, reibung
 from hilfen import (
     text_zu_zahl,
@@ -818,7 +819,7 @@ def test_auflager_felder_und_erklaerungen():
     # Eingabefelder wie im Datenformat (Abschnitt 8.1)
     namen = [feld["name"] for feld in auflager.EINGABEFELDER]
     assert namen == ["laenge", "lager_a", "lager_b",
-                     "einzellasten", "streckenlasten"]
+                     "einzellasten", "streckenlasten", "momente"]
     for feld in auflager.EINGABEFELDER:
         assert feld["art"] in ["zahl", "liste"]
         assert feld["label"] != ""
@@ -1695,10 +1696,9 @@ def test_reibung_ergebnisformat():
 
 
 def test_reibung_kein_uebungsmodus():
-    # Nur das Hauptthema hat Übung und Erklärungen (Datenformat, Abschnitt 3)
+    # Nur das Hauptthema hat einen Übungsmodus (Datenformat, Abschnitt 3)
     assert not hasattr(reibung, "erstelle_uebung_bd1")
     assert not hasattr(reibung, "pruefe_antwort_bd1")
-    assert not hasattr(reibung, "ERKLAERUNGEN")
 
 
 def test_reibung_fehlerhafte_eingaben():
@@ -1889,25 +1889,34 @@ def test_reibung_felder():
     # Eingabefelder wie im Datenformat (Abschnitt 8.3)
     felder = {feld["name"]: feld for feld in reibung.EINGABEFELDER}
     assert [f["name"] for f in reibung.EINGABEFELDER] == [
-        "aufgabe", "masse", "winkel", "mu0", "mu", "umschlingung", "bekannt", "kraft"]
+        "aufgabe", "masse", "winkel", "mu0", "kraftrichtung", "mu",
+        "umschlingung", "bekannt", "kraft"]
     assert felder["aufgabe"]["art"] == "auswahl"
     assert [o["wert"] for o in felder["aufgabe"]["optionen"]] == [
-        "schiefe_ebene", "seilreibung"]
+        "schiefe_ebene", "schiefe_ebene_kraft", "seilreibung"]
     assert [o["wert"] for o in felder["bekannt"]["optionen"]] == ["S1", "S2"]
+    assert [o["wert"] for o in felder["kraftrichtung"]["optionen"]] == [
+        "parallel", "waagerecht"]
     einheiten = {"masse": "kg", "winkel": "°", "umschlingung": "°", "kraft": "N"}
     for name, einheit in einheiten.items():
         assert felder[name]["einheit"] == einheit
     assert "einheit" not in felder["mu0"] and "einheit" not in felder["mu"]
 
-    # Jedes Feld außer "aufgabe" gilt für genau eine Aufgabe, und die
-    # Prüfung kennt dieselben Felder wie die Oberfläche.
+    # Jedes Feld außer "aufgabe" gilt für eine oder mehrere Aufgaben
+    # ("gilt_fuer" ist ein Wert oder eine Liste), und die Prüfung kennt
+    # dieselben Felder wie die Oberfläche.
     for aufgabe, zahlenfelder in reibung.ZAHLENFELDER.items():
         namen = [eintrag[0] for eintrag in zahlenfelder]
         if aufgabe == "seilreibung":
             namen.append("bekannt")
+        if aufgabe == "schiefe_ebene_kraft":
+            namen.append("kraftrichtung")
         gehoeren_dazu = []
         for name, feld in felder.items():
-            if feld.get("gilt_fuer") == {"aufgabe": aufgabe}:
+            if "gilt_fuer" not in feld:
+                continue
+            gilt = feld["gilt_fuer"]["aufgabe"]
+            if gilt == aufgabe or (isinstance(gilt, list) and aufgabe in gilt):
                 gehoeren_dazu.append(name)
         assert sorted(gehoeren_dazu) == sorted(namen), aufgabe
 
@@ -2338,6 +2347,865 @@ def test_hilfen_sehr_lange_zahlen():
     assert len(text) == 1 + 309 + 1 + 2 and text.startswith("-17976931348623157")
 
 
+# ---------------------------------------------------------------------------
+# Reibung: schiefe Ebene mit Kraft F (Entwurf der Erweiterung)
+# ---------------------------------------------------------------------------
+
+def rk(masse=10, winkel=30, mu0=0.4, richtung="parallel"):
+    # Eingaben für die schiefe Ebene mit Kraft F
+    return {"aufgabe": "schiefe_ebene_kraft", "masse": masse, "winkel": winkel,
+            "mu0": mu0, "kraftrichtung": richtung}
+
+
+def test_reibung_kraft_lehrbuch_beispiel_9_1():
+    # Gross, Hauger, Schröder, Wall: Technische Mechanik 1, Statik, 14. Auflage,
+    # Beispiel 9.1 (S. 252-254): Kraft F parallel zur Ebene, Stahl auf Stahl
+    # mu0 = 0,15, Neigung alpha = 10°. Im Buch: 0,026 G <= F <= 0,32 G.
+    # Mit 100 kg ist G = 981 N. Die genauen Werte stammen aus einer Rechnung
+    # mit 40 Stellen: F_min / G = 0,025927015..., F_max / G = 0,32136934...
+    erg = reibung.ermittle_ergebnis_bd1(rk(100, 10, 0.15, "parallel"))
+    assert erg["ok"] is True, erg
+    werte = werte_von(erg)
+    vergleiche("Beispiel 9.1", "F_min", 25.4344014355122563, werte["kraft_min"])
+    vergleiche("Beispiel 9.1", "F_max", 315.263323147005088, werte["kraft_max"])
+    # Verhältnisse zu G stimmen auf die Stellen des Buches
+    gewicht = 100 * 9.81
+    assert round(werte["kraft_min"] / gewicht, 3) == 0.026
+    assert round(werte["kraft_max"] / gewicht, 2) == 0.32
+    assert erg["extra"] == {"kraftrichtung": "parallel", "begrenzt": True,
+                            "haftet_ohne_kraft": False}
+
+
+def test_reibung_kraft_lehrbuch_aufgabe_8_1():
+    # Aufgabensammlung zu Gross et al., Technische Mechanik 1 (Formeln und
+    # Aufgaben, 13. Auflage), Aufgabe 8.1 (S. 208): Kraft F waagerecht gegen
+    # den Hang. Lösung: tan(alpha - rho0) < F/G < tan(alpha + rho0)
+    # mit tan(rho0) = mu0. Hier mu0 = 0,15 und alpha = 10°, G = 981 N
+    # (Sollwerte mit 40 Stellen: tan(alpha -/+ rho0) = 0,0256485996871 und
+    # 0,335192503010).
+    erg = reibung.ermittle_ergebnis_bd1(rk(100, 10, 0.15, "waagerecht"))
+    assert erg["ok"] is True, erg
+    werte = werte_von(erg)
+    vergleiche("Aufgabe 8.1", "F_min", 25.1612762930747, werte["kraft_min"])
+    vergleiche("Aufgabe 8.1", "F_max", 328.8238454530568, werte["kraft_max"])
+    gewicht = 100 * 9.81
+    rho = math.atan(0.15)
+    alpha = math.radians(10)
+    assert abs(werte["kraft_min"] / gewicht - math.tan(alpha - rho)) < 1e-12
+    assert abs(werte["kraft_max"] / gewicht - math.tan(alpha + rho)) < 1e-12
+    assert erg["extra"]["begrenzt"] is True
+
+
+def test_reibung_kraft_handrechnung():
+    # Sollwerte mit 40 Stellen nachgerechnet (g = 9,81 m/s²)
+    # K1: parallel, 10 kg, 30°, mu0 = 0,4
+    #     F_min = G (sin a - mu0 cos a), F_max = G (sin a + mu0 cos a)
+    werte = werte_von(reibung.ermittle_ergebnis_bd1(rk(10, 30, 0.4, "parallel")))
+    vergleiche("K1 parallel", "F_min", 15.0671631554986275, werte["kraft_min"])
+    vergleiche("K1 parallel", "F_max", 83.0328368445013725, werte["kraft_max"])
+    # K2: waagerecht, 10 kg, 20°, mu0 = 0,3
+    werte = werte_von(reibung.ermittle_ergebnis_bd1(rk(10, 20, 0.3, "waagerecht")))
+    vergleiche("K2 waagerecht", "F_min", 5.65770871192740605, werte["kraft_min"])
+    vergleiche("K2 waagerecht", "F_max", 73.1194735575649419, werte["kraft_max"])
+
+
+def test_reibung_kraft_ohne_kraft_haftet():
+    # Flacher Winkel (10°) und mu0 = 0,3: alpha < Grenzwinkel (16,7°). Die rohe
+    # untere Grenze ist negativ, die kleinste Kraft zählt als 0.
+    # Rohwerte (40 Stellen): parallel -11,948005942, waagerecht -11,522789584.
+    for richtung, f_max in [("parallel", 46.01777840027515), ("waagerecht", 49.33753857104643)]:
+        erg = reibung.ermittle_ergebnis_bd1(rk(10, 10, 0.3, richtung))
+        assert erg["ok"] is True, erg
+        werte = werte_von(erg)
+        assert werte["kraft_min"] == 0.0
+        vergleiche("ohne Kraft " + richtung, "F_max", f_max, werte["kraft_max"])
+        assert erg["extra"]["haftet_ohne_kraft"] is True
+        assert "auch ohne Kraft" in erg["fazit"]
+    schritte = reibung.ermittle_rechenweg_bd1(rk(10, 10, 0.3, "parallel"))
+    assert "-11,95 N" in schritte[5]["einsetzen"]
+    assert schritte[5]["ergebnis"] == "F_min = 0,00 N"
+    assert "haftet schon ohne Kraft" in schritte[5]["text"]
+
+
+def test_reibung_kraft_waagerecht_ohne_obere_grenze():
+    # 60°, mu0 = 0,7: cos 60° - 0,7 sin 60° = -0,106 <= 0, keine obere Grenze
+    erg = reibung.ermittle_ergebnis_bd1(rk(10, 60, 0.7, "waagerecht"))
+    assert erg["ok"] is True, erg
+    assert [e["name"] for e in erg["ergebnisse"]] == ["kraft_min"]
+    vergleiche("unbegrenzt", "F_min", 45.76141597545697, werte_von(erg)["kraft_min"])
+    assert erg["extra"]["begrenzt"] is False
+    assert erg["fazit"] == ("Der Körper haftet, wenn F mindestens 45,76 N "
+                            "beträgt. Nach oben ist F nicht begrenzt.")
+    schritte = reibung.ermittle_rechenweg_bd1(rk(10, 60, 0.7, "waagerecht"))
+    assert schritte[2]["ergebnis"] == "F_max: keine obere Grenze"
+    assert schritte[2]["einsetzen"] == "cos(60°) - 0,7 · sin(60°) = -0,1062"
+    assert schritte[-1]["formel"] == "F ≥ F_min"
+
+    # Senkrechte Wand (90°) mit Reibung: F_min = G / mu0 = 98,1 N / 0,5
+    erg = reibung.ermittle_ergebnis_bd1(rk(10, 90, 0.5, "waagerecht"))
+    assert erg["ok"] is True, erg
+    vergleiche("Wand", "F_min", 196.2, werte_von(erg)["kraft_min"])
+    assert erg["extra"]["begrenzt"] is False
+
+    # Unbegrenzt und zugleich ohne Kraft haftend: mu0 = 2, 30°
+    # (cos 30° - 2 sin 30° < 0, und 30° < Grenzwinkel 63,4°)
+    erg = reibung.ermittle_ergebnis_bd1(rk(10, 30, 2, "waagerecht"))
+    assert erg["ok"] is True, erg
+    assert werte_von(erg)["kraft_min"] == 0.0
+    assert erg["extra"] == {"kraftrichtung": "waagerecht", "begrenzt": False,
+                            "haftet_ohne_kraft": True}
+    assert erg["fazit"] == "Der Körper haftet bei jeder Kraft F ≥ 0 N."
+
+
+def test_reibung_kraft_kleine_positive_untere_grenze():
+    # Eine kleine, aber positive untere Grenze (hier 0,657 N, also unter 1 N; 9,81 N · (0,5 - 0,5 · cos 30°))
+    # ist keine Haftung ohne Kraft: F_min bleibt stehen.
+    erg = reibung.ermittle_ergebnis_bd1(rk(1, 30, 0.5, "parallel"))
+    assert erg["extra"]["haftet_ohne_kraft"] is False
+    vergleiche("kleine Grenze", "F_min", 0.6571453944373282, werte_von(erg)["kraft_min"])
+
+
+def test_reibung_kraft_randwerte():
+    # 0°: F_min = -mu0 G (negativ, also 0), F_max = mu0 G (beide Richtungen)
+    for richtung in ("parallel", "waagerecht"):
+        erg = reibung.ermittle_ergebnis_bd1(rk(10, 0, 0.4, richtung))
+        werte = werte_von(erg)
+        assert werte["kraft_min"] == 0.0
+        vergleiche("0° " + richtung, "F_max", 0.4 * 98.1, werte["kraft_max"])
+    # mu0 = 0: beide Grenzen gleich G tan(alpha) bzw. G sin(alpha)
+    erg = reibung.ermittle_ergebnis_bd1(rk(10, 30, 0, "parallel"))
+    vergleiche("mu0 = 0 parallel", "F_min", 98.1 * 0.5, werte_von(erg)["kraft_min"])
+    vergleiche("mu0 = 0 parallel", "F_max", 98.1 * 0.5, werte_von(erg)["kraft_max"])
+    erg = reibung.ermittle_ergebnis_bd1(rk(10, 30, 0, "waagerecht"))
+    soll = 98.1 * math.tan(math.radians(30))
+    vergleiche("mu0 = 0 waagerecht", "F_min", soll, werte_von(erg)["kraft_min"])
+    vergleiche("mu0 = 0 waagerecht", "F_max", soll, werte_von(erg)["kraft_max"])
+    # 90° parallel mit mu0 = 0: F = G (senkrechte Wand, Kraft nach oben)
+    erg = reibung.ermittle_ergebnis_bd1(rk(10, 90, 0, "parallel"))
+    vergleiche("90° parallel", "F_min", 98.1, werte_von(erg)["kraft_min"])
+    vergleiche("90° parallel", "F_max", 98.1, werte_von(erg)["kraft_max"])
+
+
+def test_reibung_kraft_senkrechte_wand_ohne_reibung():
+    # Waagerechte Kraft an einer senkrechten Wand ohne Reibung: nicht lösbar
+    erg = reibung.ermittle_ergebnis_bd1(rk(10, 90, 0, "waagerecht"))
+    assert erg["ok"] is False
+    assert felder_der_fehler(erg) == ["mu0"]
+    assert "90°" in erg["fehler"][0]["text"]
+    assert reibung.ermittle_rechenweg_bd1(rk(10, 90, 0, "waagerecht")) == []
+
+
+def test_reibung_kraft_gleichgewicht_der_grenzfaelle():
+    # Probe an vielen Fällen: Setzt man F_min und F_max in die Gleichgewichts-
+    # bedingungen ein, wird die Reibkraft genau mu0 mal Normalkraft.
+    zufall = random.Random(2026)
+    for _ in range(300):
+        masse = round(zufall.uniform(0.5, 200), 2)
+        winkel = round(zufall.uniform(0, 89), 1)
+        mu0 = round(zufall.uniform(0, 2), 2)
+        gewicht = masse * 9.81
+        a = math.radians(winkel)
+        for richtung in ("parallel", "waagerecht"):
+            erg = reibung.ermittle_ergebnis_bd1(rk(masse, winkel, mu0, richtung))
+            assert erg["ok"] is True, (masse, winkel, mu0, richtung)
+            werte = werte_von(erg)
+            kandidaten = []
+            if werte["kraft_min"] > 0:
+                kandidaten.append((werte["kraft_min"], -1))
+            if "kraft_max" in werte:
+                kandidaten.append((werte["kraft_max"], 1))
+            for kraft, vorzeichen in kandidaten:
+                if richtung == "parallel":
+                    normal = gewicht * math.cos(a)
+                    hang = kraft - gewicht * math.sin(a)
+                else:
+                    normal = gewicht * math.cos(a) + kraft * math.sin(a)
+                    hang = kraft * math.cos(a) - gewicht * math.sin(a)
+                # Reibkraft = vorzeichen * mu0 * Normalkraft
+                assert abs(hang - vorzeichen * mu0 * normal) <= 1e-7 * (1 + gewicht + kraft), (
+                    masse, winkel, mu0, richtung, kraft)
+            # Ohne obere Grenze: Nenner der oberen Grenze nicht positiv
+            if "kraft_max" not in werte:
+                assert math.cos(a) - mu0 * math.sin(a) <= 1e-9
+
+
+def test_reibung_kraft_ergebnisformat():
+    # Aufbau der Antwort: Ergebnisse, Fazit, extra
+    erg = reibung.ermittle_ergebnis_bd1(rk(10, 30, 0.4, "parallel"))
+    assert erg["ok"] is True
+    assert [e["name"] for e in erg["ergebnisse"]] == ["kraft_min", "kraft_max"]
+    assert [e["anzeige"] for e in erg["ergebnisse"]] == ["15,07 N", "83,03 N"]
+    for eintrag in erg["ergebnisse"]:
+        assert set(eintrag.keys()) == {"name", "text", "wert", "einheit", "anzeige"}
+        assert eintrag["einheit"] == "N"
+    assert erg["fazit"] == "Der Körper haftet, wenn F zwischen 15,07 N und 83,03 N liegt."
+    assert erg["hinweise"] == []
+    assert erg["daten"] == {"aufgabe": "schiefe_ebene_kraft", "masse": 10.0,
+                            "winkel": 30.0, "mu0": 0.4, "kraftrichtung": "parallel"}
+    # Dezimalkomma und Text für Zahlen
+    erg2 = reibung.ermittle_ergebnis_bd1(rk("10", "30", "0,4", "parallel"))
+    assert erg2 == erg
+
+
+def test_reibung_kraft_fehlerhafte_eingaben():
+    # Jeder Fall: (Beschreibung, Eingaben, erwartetes Feld im Fehler)
+    ohne_richtung = {"aufgabe": "schiefe_ebene_kraft", "masse": 10, "winkel": 30, "mu0": 0.4}
+    faelle = [
+        ("Richtung fehlt", ohne_richtung, "kraftrichtung"),
+        ("Richtung unbekannt", rk(10, 30, 0.4, "schraeg"), "kraftrichtung"),
+        ("Richtung Zahl", rk(10, 30, 0.4, 1), "kraftrichtung"),
+        ("Richtung groß", rk(10, 30, 0.4, "Parallel"), "kraftrichtung"),
+        ("Masse null", rk(0), "masse"),
+        ("Masse Text", rk("abc"), "masse"),
+        ("Winkel über 90", rk(10, 91), "winkel"),
+        ("Winkel negativ", rk(10, -1), "winkel"),
+        ("mu0 negativ", rk(10, 30, -0.1), "mu0"),
+        ("mu0 leer", rk(10, 30, ""), "mu0"),
+        ("Feld der Seilreibung", dict(rk(), kraft=5), "kraft"),
+        ("Unbekannter Schlüssel", dict(rk(), farbe="rot"), "farbe"),
+    ]
+    for beschreibung, daten, feld in faelle:
+        erg = reibung.ermittle_ergebnis_bd1(daten)
+        assert erg["ok"] is False, f"{beschreibung}: wurde nicht abgelehnt"
+        assert feld in felder_der_fehler(erg), f"{beschreibung}: {erg['fehler']}"
+        assert "ergebnisse" not in erg
+        for eintrag in erg["fehler"]:
+            assert eintrag["text"].endswith((".", "?", "!"))
+        assert reibung.ermittle_rechenweg_bd1(daten) == []
+        assert reibung.pruefe_eingabe_bd1(daten)["ok"] is False
+    # Die Richtung gehört nur zu dieser Aufgabe
+    erg = reibung.ermittle_ergebnis_bd1(dict(rb_ebene(), kraftrichtung="parallel"))
+    assert felder_der_fehler(erg) == ["kraftrichtung"]
+    assert "zu der schiefen Ebene" in erg["fehler"][0]["text"]
+    erg = reibung.ermittle_ergebnis_bd1(dict(rk(), kraft=5))
+    assert "zu der schiefen Ebene mit Kraft" in erg["fehler"][0]["text"]
+    # Mehrere Fehler zugleich
+    erg = reibung.ermittle_ergebnis_bd1(rk("", 120, -1, "x"))
+    assert sorted(felder_der_fehler(erg)) == ["kraftrichtung", "masse", "mu0", "winkel"]
+    # Meldung bei unbekannter Aufgabe nennt alle drei Aufgaben
+    erg = reibung.ermittle_ergebnis_bd1({"aufgabe": "rolle"})
+    assert "Schiefe Ebene mit Kraft F" in erg["fehler"][0]["text"]
+
+
+def test_reibung_kraft_ueberlauf():
+    # Zu große Ergebnisse ergeben einen Fehler statt "inf"
+    for richtung in ("parallel", "waagerecht"):
+        daten = rk(1e308, 30, 0.4, richtung)
+        erg = reibung.ermittle_ergebnis_bd1(daten)
+        assert erg["ok"] is False, richtung
+        assert erg["fehler"][0]["feld"] == "daten"
+        assert reibung.ermittle_rechenweg_bd1(daten) == []
+
+
+def test_reibung_kraft_rechenweg_parallel():
+    schritte = reibung.ermittle_rechenweg_bd1(rk(10, 30, 0.4, "parallel"))
+    assert [s["titel"] for s in schritte] == [
+        "Gewichtskraft", "Normalkraft", "Hangabtriebskraft",
+        "Größtmögliche Haftkraft", "Größte Kraft F_max",
+        "Kleinste Kraft F_min", "Bereich der Kraft"]
+    for s in schritte:
+        assert s["formel"] and s["einsetzen"] and s["ergebnis"]
+    assert schritte[0]["ergebnis"] == "G = 98,10 N"
+    assert schritte[1]["einsetzen"] == "F_N = 98,10 N · cos(30°)"
+    assert schritte[1]["ergebnis"] == "F_N = 84,96 N"
+    assert schritte[2]["ergebnis"] == "F_H = 49,05 N"
+    assert schritte[3]["einsetzen"] == "F_H,max = 0,4 · 84,96 N"
+    assert schritte[3]["ergebnis"] == "F_H,max = 33,98 N"
+    assert schritte[4]["formel"] == "F_max = F_H + F_H,max"
+    assert schritte[4]["ergebnis"] == "F_max = 83,03 N"
+    assert schritte[5]["formel"] == "F_min = F_H - F_H,max"
+    assert schritte[5]["ergebnis"] == "F_min = 15,07 N"
+    assert schritte[6]["einsetzen"] == "15,07 N ≤ F ≤ 83,03 N"
+
+
+def test_reibung_kraft_rechenweg_waagerecht():
+    schritte = reibung.ermittle_rechenweg_bd1(rk(10, 20, 0.3, "waagerecht"))
+    assert [s["titel"] for s in schritte] == [
+        "Gewichtskraft", "Gleichgewicht an den Grenzen",
+        "Größte Kraft F_max", "Kleinste Kraft F_min", "Bereich der Kraft"]
+    for s in schritte:
+        assert s["formel"] and s["einsetzen"] and s["ergebnis"]
+    assert schritte[2]["formel"] == (
+        "F_max = G · (sin(α) + μ0 · cos(α)) / (cos(α) - μ0 · sin(α))")
+    assert schritte[2]["einsetzen"] == (
+        "F_max = 98,10 N · (sin(20°) + 0,3 · cos(20°)) / "
+        "(cos(20°) - 0,3 · sin(20°))")
+    assert schritte[2]["ergebnis"] == "F_max = 73,12 N"
+    assert schritte[3]["ergebnis"] == "F_min = 5,66 N"
+    assert schritte[4]["einsetzen"] == "5,66 N ≤ F ≤ 73,12 N"
+
+
+def test_reibung_kraft_rechenweg_stimmt_mit_ergebnis():
+    # Die Zahlen im Rechenweg stammen aus derselben Rechnung wie die Ergebnisse
+    zufall = random.Random(77)
+    for _ in range(300):
+        richtung = zufall.choice(["parallel", "waagerecht"])
+        daten = rk(round(zufall.uniform(0.5, 500), 2),
+                   round(zufall.uniform(0, 90), 1),
+                   round(zufall.uniform(0, 3), 2), richtung)
+        erg = reibung.ermittle_ergebnis_bd1(daten)
+        schritte = reibung.ermittle_rechenweg_bd1(daten)
+        if not erg["ok"]:
+            assert schritte == []
+            continue
+        anzeigen = {e["name"]: e["anzeige"] for e in erg["ergebnisse"]}
+        titel = [s["titel"] for s in schritte]
+        assert titel[-1] == "Bereich der Kraft"
+        assert schritte[-1]["ergebnis"] == erg["fazit"]
+        assert schritte[-2]["ergebnis"] == "F_min = " + anzeigen["kraft_min"]
+        if "kraft_max" in anzeigen:
+            assert schritte[-3]["ergebnis"] == "F_max = " + anzeigen["kraft_max"]
+        else:
+            assert schritte[-3]["ergebnis"] == "F_max: keine obere Grenze"
+
+
+def test_reibung_kraft_unveraendert_andere_aufgaben():
+    # Die alten Aufgaben liefern weiterhin dieselben Ergebnisse wie vorher
+    erg = reibung.ermittle_ergebnis_bd1(rb_ebene(50, 25, 0.4))
+    assert [e["name"] for e in erg["ergebnisse"]] == [
+        "normalkraft", "hangabtriebskraft", "haftkraft_max", "grenzwinkel"]
+    assert erg["extra"] == {"status": "gleitet", "grenzfall": False}
+    erg = reibung.ermittle_ergebnis_bd1(rb_seil(0.5, 180, "S2", 100))
+    assert [e["anzeige"] for e in erg["ergebnisse"]] == ["481,05 N", "100,00 N"]
+
+
+# ---------------------------------------------------------------------------
+# Auflager: schräge Einzellast, Einzelmoment, A_H (Entwurf der Erweiterung)
+# ---------------------------------------------------------------------------
+
+def test_auflager_schraege_kraft_lehrbuch_beispiel_5_1():
+    # Gross, Hauger, Schröder, Wall: Technische Mechanik 1, Statik, 14. Auflage,
+    # Beispiel 5.1 (S. 119 f.): Balken auf zwei Stützen, Kraft F unter dem Winkel
+    # alpha im Abstand a von A. Ergebnis: A_V = (b/l) F sin(alpha),
+    # B = (a/l) F sin(alpha), A_H = F cos(alpha) (im Betrag).
+    # Hier l = 10 m, a = 3 m, b = 7 m, F = 10 kN, alpha = 30°.
+    daten = auflager_daten(laenge=10, lager_a=0, lager_b=10,
+                           einzel=[{"kraft": 10, "position": 3, "winkel": 30}])
+    erg = auflager.ermittle_ergebnis_bd1(daten)
+    assert erg["ok"] is True, erg
+    werte = werte_von(erg)
+    vergleiche("Beispiel 5.1", "A", 0.7 * 10 * 0.5, werte["A"])
+    vergleiche("Beispiel 5.1", "B", 0.3 * 10 * 0.5, werte["B"])
+    # Die Kraft zeigt (Winkel 30° gegen die Trägerachse) nach rechts,
+    # das Festlager hält sie mit einer Kraft nach links: A_H ist negativ.
+    vergleiche("Beispiel 5.1", "A_H", -10 * math.cos(math.radians(30)), werte["A_H"])
+    assert [e["name"] for e in erg["ergebnisse"]] == ["A", "B", "A_H"]
+    # Zeigt die Kraft nach links (150°), ist A_H positiv
+    daten["einzellasten"][0]["winkel"] = 150
+    werte = werte_von(auflager.ermittle_ergebnis_bd1(daten))
+    vergleiche("Beispiel 5.1 (150°)", "A_H", 10 * math.cos(math.radians(30)), werte["A_H"])
+    vergleiche("Beispiel 5.1 (150°)", "A", 3.5, werte["A"])
+
+
+def test_auflager_winkel_randwerte():
+    # 90° (auch ausdrücklich angegeben) ist die senkrechte Last: kein A_H
+    grund = auflager_daten(einzel=[{"kraft": 10, "position": 2}])
+    mit_90 = auflager_daten(einzel=[{"kraft": 10, "position": 2, "winkel": 90}])
+    erg_grund = auflager.ermittle_ergebnis_bd1(grund)
+    erg_90 = auflager.ermittle_ergebnis_bd1(mit_90)
+    assert [e["name"] for e in erg_90["ergebnisse"]] == ["A", "B"]
+    assert werte_von(erg_90) == werte_von(erg_grund)
+    # Leerer Winkel (Text, None) gilt als 90°
+    for leer in ["", "  ", None]:
+        erg = auflager.ermittle_ergebnis_bd1(auflager_daten(
+            einzel=[{"kraft": 10, "position": 2, "winkel": leer}]))
+        assert werte_von(erg) == werte_von(erg_grund), repr(leer)
+    # 0°: Kraft in Richtung der Trägerachse, kein senkrechter Anteil
+    erg = auflager.ermittle_ergebnis_bd1(auflager_daten(
+        einzel=[{"kraft": 10, "position": 2, "winkel": 0}]))
+    werte = werte_von(erg)
+    assert werte["A"] == 0.0 and werte["B"] == 0.0
+    assert werte["A_H"] == -10.0
+    # 180°: Kraft nach links
+    erg = auflager.ermittle_ergebnis_bd1(auflager_daten(
+        einzel=[{"kraft": 10, "position": 2, "winkel": 180}]))
+    assert werte_von(erg)["A_H"] == 10.0
+    assert werte_von(erg)["A"] == 0.0
+    # Winkel mit Komma
+    erg = auflager.ermittle_ergebnis_bd1(auflager_daten(
+        einzel=[{"kraft": 10, "position": 2, "winkel": "37,5"}]))
+    assert erg["ok"] is True
+    assert erg["daten"]["einzellasten"][0]["winkel"] == 37.5
+
+
+def test_auflager_einzelmoment_handrechnung():
+    # Von Hand: l = 8 m, A bei 0, B bei 6 m.
+    # Einzellast 10 kN bei x = 2 m, Streckenlast q = 2 kN/m von 3 m bis 7 m
+    # (Q = 8 kN bei x = 5 m), Einzelmoment 6 kNm (im Uhrzeigersinn).
+    # M_A = 10 · 2 + 8 · 5 + 6 = 66 kNm,  B = 66 / 6 = 11 kN,  A = 18 - 11 = 7 kN.
+    daten = auflager_daten(laenge=8, lager_a=0, lager_b=6,
+                           einzel=[{"kraft": 10, "position": 2}],
+                           strecken=[{"q": 2, "von": 3, "bis": 7}])
+    daten["momente"] = [{"moment": 6, "position": 4}]
+    erg = auflager.ermittle_ergebnis_bd1(daten)
+    assert erg["ok"] is True, erg
+    werte = werte_von(erg)
+    vergleiche("Moment", "A", 7.0, werte["A"])
+    vergleiche("Moment", "B", 11.0, werte["B"])
+    assert [e["name"] for e in erg["ergebnisse"]] == ["A", "B"]
+    assert erg["daten"]["momente"] == [{"moment": 6.0, "position": 4.0}]
+
+
+def test_auflager_einzelmoment_allein():
+    # Ein Moment M im Uhrzeigersinn wird von einem Kräftepaar gehalten:
+    # B = M / l nach oben, A = -M / l (nach unten), unabhängig von der Position
+    for position in [0, 1.5, 6]:
+        daten = auflager_daten(laenge=6, lager_a=0, lager_b=6)
+        daten["momente"] = [{"moment": 12, "position": position}]
+        erg = auflager.ermittle_ergebnis_bd1(daten)
+        werte = werte_von(erg)
+        vergleiche("Moment allein", "B", 2.0, werte["B"])
+        vergleiche("Moment allein", "A", -2.0, werte["A"])
+        assert len(erg["hinweise"]) == 1        # A zeigt nach unten
+    # Gegen den Uhrzeigersinn: umgekehrt
+    daten["momente"] = [{"moment": -12, "position": 1}]
+    werte = werte_von(auflager.ermittle_ergebnis_bd1(daten))
+    vergleiche("Moment allein", "B", -2.0, werte["B"])
+    vergleiche("Moment allein", "A", 2.0, werte["A"])
+    # Eine leere Liste ist erlaubt und ändert nichts
+    daten["momente"] = []
+    erg = auflager.ermittle_ergebnis_bd1(daten)
+    assert erg["ok"] is True and erg["daten"]["momente"] == []
+    assert werte_von(erg) == {"A": 0.0, "B": 0.0}
+
+
+def test_auflager_ohne_neue_felder_unveraendert():
+    # Ohne Winkel und Momente gibt es weder A_H noch einen Eintrag "momente"
+    erg = auflager.ermittle_ergebnis_bd1(auflager_daten(
+        einzel=[{"kraft": 10, "position": 2}]))
+    assert [e["name"] for e in erg["ergebnisse"]] == ["A", "B"]
+    assert "momente" not in erg["daten"]
+    assert erg["daten"]["einzellasten"] == [{"kraft": 10.0, "position": 2.0}]
+
+
+def test_auflager_superposition():
+    # Superpositionsprinzip (Gross et al., Abschn. 5.1.4, S. 121): Die Reaktionen
+    # eines Lastfalls aus mehreren Lasten sind die Summe der Reaktionen der
+    # einzelnen Lasten. Geprüft mit schrägen Kräften und Momenten.
+    zufall = random.Random(5)
+    for _ in range(200):
+        laenge = round(zufall.uniform(2, 12), 1)
+        lager_a = round(zufall.uniform(0, laenge / 3), 1)
+        lager_b = round(zufall.uniform(2 * laenge / 3, laenge), 1)
+        kraefte = []
+        # zufällige schräge Einzelkräfte
+        for _ in range(zufall.randint(1, 3)):
+            kraefte.append({"kraft": round(zufall.uniform(-20, 20), 1),
+                            "position": round(zufall.uniform(0, laenge), 1),
+                            "winkel": round(zufall.uniform(0, 180), 0)})
+        momente = []
+        # zufällige Einzelmomente
+        for _ in range(zufall.randint(0, 2)):
+            momente.append({"moment": round(zufall.uniform(-30, 30), 1),
+                            "position": round(zufall.uniform(0, laenge), 1)})
+        gesamt = auflager_daten(laenge=laenge, lager_a=lager_a, lager_b=lager_b,
+                                einzel=kraefte)
+        gesamt["momente"] = momente
+        erg = auflager.ermittle_ergebnis_bd1(gesamt)
+        assert erg["ok"] is True, gesamt
+        summe = {"A": 0.0, "B": 0.0, "A_H": 0.0}
+        teile = []
+        # jeden Teil für sich rechnen
+        for kraft in kraefte:
+            teile.append(auflager_daten(laenge=laenge, lager_a=lager_a,
+                                        lager_b=lager_b, einzel=[kraft]))
+        # jedes Moment für sich rechnen
+        for moment in momente:
+            teil = auflager_daten(laenge=laenge, lager_a=lager_a, lager_b=lager_b)
+            teil["momente"] = [moment]
+            teile.append(teil)
+        for teil in teile:
+            werte = werte_von(auflager.ermittle_ergebnis_bd1(teil))
+            for name in summe:
+                summe[name] += werte.get(name, 0.0)
+        ist = werte_von(erg)
+        for name in ["A", "B"]:
+            assert abs(ist[name] - summe[name]) <= 1e-9 * (1 + abs(ist[name])), (name, gesamt)
+        assert abs(ist.get("A_H", 0.0) - summe["A_H"]) <= 1e-9 * (1 + abs(summe["A_H"])), gesamt
+
+
+def test_auflager_gleichgewichtsprobe_mit_schraegen_lasten():
+    # Probe mit dem Momentengleichgewicht um B (unabhängig vom Rechenweg um A):
+    #   Σ F_y · (x - x_B) + Σ M + A · (x_B - x_A) = 0   (im Uhrzeigersinn positiv)
+    # und mit dem Kräftegleichgewicht: A + B = Σ F_y, A_H + Σ F_x = 0.
+    zufall = random.Random(11)
+    for _ in range(300):
+        laenge = round(zufall.uniform(2, 12), 1)
+        lager_a = round(zufall.uniform(0, laenge / 3), 1)
+        lager_b = round(zufall.uniform(2 * laenge / 3, laenge), 1)
+        kraefte = []
+        # zufällige Einzelkräfte mit Winkel
+        for _ in range(zufall.randint(1, 4)):
+            kraefte.append({"kraft": round(zufall.uniform(-20, 20), 1),
+                            "position": round(zufall.uniform(0, laenge), 1),
+                            "winkel": round(zufall.uniform(0, 180), 1)})
+        strecken = [{"q": round(zufall.uniform(-5, 5), 1), "von": 0, "bis": laenge}]
+        momente = [{"moment": round(zufall.uniform(-30, 30), 1),
+                    "position": round(zufall.uniform(0, laenge), 1)}]
+        daten = auflager_daten(laenge=laenge, lager_a=lager_a, lager_b=lager_b,
+                               einzel=kraefte, strecken=strecken)
+        daten["momente"] = momente
+        erg = auflager.ermittle_ergebnis_bd1(daten)
+        assert erg["ok"] is True, daten
+        werte = werte_von(erg)
+        fy = []
+        fx = 0.0
+        # senkrechte und waagerechte Anteile der Einzelkräfte
+        for k in kraefte:
+            a = math.radians(k["winkel"])
+            fy.append((k["kraft"] * math.sin(a), k["position"]))
+            fx += k["kraft"] * math.cos(a)
+        fy.append((strecken[0]["q"] * laenge, laenge / 2))
+        summe_fy = sum(f for f, x in fy)
+        assert abs(werte["A"] + werte["B"] - summe_fy) <= 1e-9 * (1 + abs(summe_fy))
+        moment_b = sum(f * (x - lager_b) for f, x in fy) + momente[0]["moment"] \
+            + werte["A"] * (lager_b - lager_a)
+        assert abs(moment_b) <= 1e-9 * (1 + abs(moment_b) + abs(werte["A"]) * laenge), daten
+        assert abs(werte.get("A_H", 0.0) + fx) <= 1e-9 * (1 + abs(fx)), daten
+
+
+def test_auflager_neue_felder_fehlerhafte_eingaben():
+    # Jeder Fall: (Beschreibung, Eingaben, erwartetes Feld im Fehler)
+    def mit_winkel(winkel):
+        return auflager_daten(einzel=[{"kraft": 1, "position": 2, "winkel": winkel}])
+
+    def mit_moment(eintrag):
+        daten = auflager_daten()
+        daten["momente"] = eintrag
+        return daten
+
+    faelle = [
+        ("Winkel negativ", mit_winkel(-1), "einzellasten[0].winkel"),
+        ("Winkel über 180", mit_winkel(180.5), "einzellasten[0].winkel"),
+        ("Winkel Text", mit_winkel("schräg"), "einzellasten[0].winkel"),
+        ("Winkel mit Einheit", mit_winkel("30 °"), "einzellasten[0].winkel"),
+        ("Winkel Wahrheitswert", mit_winkel(True), "einzellasten[0].winkel"),
+        ("Moment fehlt", mit_moment([{"position": 1}]), "momente[0].moment"),
+        ("Position fehlt", mit_moment([{"moment": 1}]), "momente[0].position"),
+        ("Moment Text", mit_moment([{"moment": "viel", "position": 1}]), "momente[0].moment"),
+        ("Position negativ", mit_moment([{"moment": 1, "position": -1}]), "momente[0].position"),
+        ("Position hinter dem Träger", mit_moment([{"moment": 1, "position": 7}]), "momente[0].position"),
+        ("Moment unbekanntes Feld", mit_moment([{"moment": 1, "position": 1, "x": 2}]), "momente[0].x"),
+        ("Momente keine Liste", mit_moment({"moment": 1}), "momente"),
+        ("Moment kein Dictionary", mit_moment([5]), "momente[0]"),
+    ]
+    for beschreibung, daten, feld in faelle:
+        erg = auflager.ermittle_ergebnis_bd1(daten)
+        assert erg["ok"] is False, f"{beschreibung}: wurde nicht abgelehnt"
+        assert feld in felder_der_fehler(erg), f"{beschreibung}: {erg['fehler']}"
+        for eintrag in erg["fehler"]:
+            assert eintrag["text"].endswith((".", "?", "!"))
+        assert auflager.ermittle_rechenweg_bd1(daten) == []
+    # Grenzen sind erlaubt: 0° und 180° und Momente an den Trägerenden
+    for winkel in [0, 180]:
+        assert auflager.ermittle_ergebnis_bd1(mit_winkel(winkel))["ok"]
+    for position in [0, 6]:
+        assert auflager.ermittle_ergebnis_bd1(
+            mit_moment([{"moment": 1, "position": position}]))["ok"]
+    # Texte nennen die Last mit Nummer
+    erg = auflager.ermittle_ergebnis_bd1(mit_winkel(200))
+    assert "Einzellast 1" in erg["fehler"][0]["text"]
+    assert "0°" in erg["fehler"][0]["text"] and "180°" in erg["fehler"][0]["text"]
+    erg = auflager.ermittle_ergebnis_bd1(
+        mit_moment([{"moment": 1, "position": 1}, {"moment": 1, "position": -2}]))
+    assert "Moments 2" in erg["fehler"][0]["text"]
+
+
+def test_auflager_ueberlauf_mit_neuen_feldern():
+    # Zu große Momente ergeben einen Fehler statt "inf"
+    daten = auflager_daten()
+    daten["momente"] = [{"moment": 1e308, "position": 1}, {"moment": 1e308, "position": 2}]
+    erg = auflager.ermittle_ergebnis_bd1(daten)
+    assert erg["ok"] is False
+    assert erg["fehler"][0]["feld"] == "daten"
+    assert auflager.ermittle_rechenweg_bd1(daten) == []
+
+
+def test_auflager_rechenweg_schraege_kraft_und_moment():
+    daten = auflager_daten(laenge=10, lager_a=0, lager_b=10,
+                           einzel=[{"kraft": 10, "position": 3, "winkel": 30}])
+    daten["momente"] = [{"moment": 5, "position": 6}]
+    schritte = auflager.ermittle_rechenweg_bd1(daten)
+    assert [s["titel"] for s in schritte] == [
+        "Komponenten der Einzellast 1",
+        "Moment der Lasten um Lager A",
+        "Auflagerkraft B aus dem Momentengleichgewicht",
+        "Auflagerkraft A aus dem Kräftegleichgewicht",
+        "Horizontalkraft A_H aus dem Kräftegleichgewicht"]
+    for s in schritte:
+        assert s["formel"] and s["einsetzen"] and s["ergebnis"]
+    assert schritte[0]["formel"] == "F_x = F · cos(α);  F_y = F · sin(α)"
+    assert schritte[0]["einsetzen"] == "F_x = 10 kN · cos(30°);  F_y = 10 kN · sin(30°)"
+    assert schritte[0]["ergebnis"] == "F_x = 8,66 kN;  F_y = 5,00 kN"
+    assert schritte[1]["formel"] == "M_A = Σ F_i · (x_i - x_A) + Σ M_j"
+    assert schritte[1]["einsetzen"] == "M_A = 5 kN · (3 m - 0 m) + 5 kNm"
+    assert schritte[1]["ergebnis"] == "M_A = 20,00 kNm"
+    assert schritte[2]["ergebnis"] == "B = 2,00 kN"
+    assert schritte[3]["ergebnis"] == "A = 3,00 kN"
+    assert schritte[4]["formel"] == "A_H = -ΣF_x"
+    assert schritte[4]["einsetzen"] == "A_H = -(8,6603 kN)"
+    assert schritte[4]["ergebnis"] == "A_H = -8,66 kN"
+    # Die Zahlen im Rechenweg stammen aus derselben Rechnung wie die Ergebnisse
+    erg = auflager.ermittle_ergebnis_bd1(daten)
+    anzeigen = {e["name"]: e["anzeige"] for e in erg["ergebnisse"]}
+    assert schritte[2]["ergebnis"] == "B = " + anzeigen["B"]
+    assert schritte[3]["ergebnis"] == "A = " + anzeigen["A"]
+    assert schritte[4]["ergebnis"] == "A_H = " + anzeigen["A_H"]
+    # Ohne Winkel und Momente bleibt der Rechenweg wie vorher
+    schritte = auflager.ermittle_rechenweg_bd1(
+        auflager_daten(einzel=[{"kraft": 10, "position": 2}]))
+    assert [s["titel"] for s in schritte] == [
+        "Moment der Lasten um Lager A",
+        "Auflagerkraft B aus dem Momentengleichgewicht",
+        "Auflagerkraft A aus dem Kräftegleichgewicht"]
+    assert schritte[0]["formel"] == "M_A = Σ F_i · (x_i - x_A)"
+    # Nur ein Moment, keine Lasten
+    daten = auflager_daten()
+    daten["momente"] = [{"moment": -3, "position": 1}]
+    schritte = auflager.ermittle_rechenweg_bd1(daten)
+    assert schritte[0]["einsetzen"] == "M_A = (-3 kNm)"
+
+
+def test_auflager_rechenweg_a_h_nennt_nur_waagerechte_anteile():
+    # Im Schritt für A_H stehen nur Lasten mit waagerechtem Anteil
+    # (hier die Kraft 1 kN bei 0°; die senkrechte Last fehlt in der Summe)
+    daten = auflager_daten(einzel=[{"kraft": 5, "position": 1},
+                                   {"kraft": 1, "position": 2, "winkel": 0}])
+    schritte = auflager.ermittle_rechenweg_bd1(daten)
+    assert schritte[-1]["einsetzen"] == "A_H = -(1 kN)"
+    assert schritte[-1]["ergebnis"] == "A_H = -1,00 kN"
+    # Das Winkelfeld ist in der Oberfläche freiwillig, die Momente ebenso
+    felder = {feld["name"]: feld for feld in auflager.EINGABEFELDER}
+    unter = {feld["name"]: feld for feld in felder["einzellasten"]["felder"]}
+    assert unter["winkel"]["pflicht"] is False and unter["winkel"]["einheit"] == "°"
+    assert "pflicht" not in unter["kraft"]
+    assert felder["momente"]["pflicht"] is False
+    assert [f["name"] for f in felder["momente"]["felder"]] == ["moment", "position"]
+    assert felder["momente"]["felder"][0]["einheit"] == "kNm"
+
+
+def test_auflager_erklaerung_schraege_einzellast():
+    # Die neue Erklärung hat Text und Quelle mit Seitenangabe
+    eintraege = [e for e in auflager.ERKLAERUNGEN if e["begriff"] == "Schräge Einzellast"]
+    assert len(eintraege) == 1
+    assert "S. 119" in eintraege[0]["quelle"] and "Beispiel 5.1" in eintraege[0]["quelle"]
+
+
+# ---------------------------------------------------------------------------
+# Erklärungen (Theorie) für Schwerpunkt und Reibung (Entwurf der Erweiterung)
+# ---------------------------------------------------------------------------
+
+def pruefe_erklaerungen(modul, begriffe):
+    # Gleiche Regeln wie im Auflager-Modul: Begriff, Text und Quelle sind
+    # nicht leer, jede Quelle nennt eine Seite, keine Quelle ist offen.
+    liste = modul.ERKLAERUNGEN
+    assert [e["begriff"] for e in liste] == begriffe
+    for eintrag in liste:
+        assert set(eintrag.keys()) == {"begriff", "text", "quelle"}
+        for schluessel in ["begriff", "text", "quelle"]:
+            assert eintrag[schluessel].strip() != ""
+        assert "noch zu ergänzen" not in eintrag["quelle"]
+        assert "Gross" in eintrag["quelle"] and "S. " in eintrag["quelle"]
+        assert eintrag["text"].endswith(".")
+    # Jeder Begriff kommt nur einmal vor
+    assert len(set(begriffe)) == len(begriffe)
+
+
+def test_schwerpunkt_erklaerungen():
+    pruefe_erklaerungen(schwerpunkt, [
+        "Flächenschwerpunkt", "Symmetrie und Schwerachsen",
+        "Zusammengesetzte Flächen", "Aussparung (negative Fläche)",
+        "Schwerpunkt eines Dreiecks"])
+    quellen = {e["begriff"]: e["quelle"] for e in schwerpunkt.ERKLAERUNGEN}
+    assert "Gl. 4.13" in quellen["Zusammengesetzte Flächen"]
+    assert "Beispiel 4.7" in quellen["Aussparung (negative Fläche)"]
+    assert "Tab. 4.1" in quellen["Schwerpunkt eines Dreiecks"]
+    # Die Formel im Text zum Dreieck stimmt mit der Rechnung des Moduls überein:
+    # Mittelwert der Eckpunkte, Fläche aus dem Betrag des Kreuzprodukts
+    erg = schwerpunkt.ermittle_ergebnis_bd1({"teilflaechen": [
+        {"typ": "dreieck", "x1": 0, "y1": 0, "x2": 6, "y2": 0, "x3": 0, "y3": 3,
+         "aussparung": False}]})
+    werte = werte_von(erg)
+    vergleiche("Dreieck laut Erklärung", "x_s", (0 + 6 + 0) / 3, werte["x_s"])
+    vergleiche("Dreieck laut Erklärung", "y_s", (0 + 0 + 3) / 3, werte["y_s"])
+    vergleiche("Dreieck laut Erklärung", "A", 0.5 * abs(6 * 3 - 0 * 0), werte["A"])
+
+
+def pruefe_mini_test_aufbau(modul, anzahl):
+    # Gemeinsame Regeln für den Mini-Test eines Moduls: genau die erwartete
+    # Anzahl Fragen, je drei verschiedene Antworten mit Begründung, eine
+    # richtige Antwort, und der Begriff gibt es in ERKLAERUNGEN.
+    liste = modul.MINI_TEST
+    assert len(liste) == anzahl
+    begriffe = [e["begriff"] for e in modul.ERKLAERUNGEN]
+    fragen = []
+    for frage in liste:
+        assert set(frage.keys()) == {"frage", "optionen", "richtig",
+                                     "begruendungen", "begriff"}
+        assert frage["frage"].strip() != ""
+        assert len(frage["optionen"]) == hilfen.MINI_TEST_OPTIONEN
+        assert len(frage["begruendungen"]) == hilfen.MINI_TEST_OPTIONEN
+        # Die Antworten unterscheiden sich, keine ist leer
+        assert len(set(frage["optionen"])) == hilfen.MINI_TEST_OPTIONEN
+        for text in frage["optionen"] + frage["begruendungen"]:
+            assert text.strip() != ""
+        # "richtig" ist eine gültige Nummer (ab 0, keine Wahrheitswerte)
+        assert type(frage["richtig"]) is int
+        assert 0 <= frage["richtig"] < hilfen.MINI_TEST_OPTIONEN
+        # Die Begründung sagt, ob die Antwort stimmt
+        for nr in range(hilfen.MINI_TEST_OPTIONEN):
+            if nr == frage["richtig"]:
+                assert frage["begruendungen"][nr].startswith("Richtig.")
+            else:
+                assert frage["begruendungen"][nr].startswith("Falsch.")
+        assert frage["begriff"] in begriffe
+        fragen.append(frage["frage"])
+    assert len(set(fragen)) == len(fragen)
+
+
+def test_schwerpunkt_mini_test():
+    pruefe_mini_test_aufbau(schwerpunkt, 3)
+    liste = schwerpunkt.MINI_TEST
+    # Frage 3: Die richtige Antwort (2 m | 1 m) stimmt mit der Rechnung des
+    # Moduls überein, die beiden falschen nicht
+    erg = schwerpunkt.ermittle_ergebnis_bd1({"teilflaechen": [
+        {"typ": "dreieck", "x1": 0, "y1": 0, "x2": 6, "y2": 0, "x3": 0, "y3": 3,
+         "aussparung": False}]})
+    werte = werte_von(erg)
+    vergleiche("Mini-Test Dreieck", "x_s", 2, werte["x_s"])
+    vergleiche("Mini-Test Dreieck", "y_s", 1, werte["y_s"])
+    assert liste[2]["optionen"][liste[2]["richtig"]] == "(2 m | 1 m)"
+    # Frage 2: Mit −A_i entsteht der richtige Schwerpunkt. Quadrat 4 x 4 mit
+    # Loch 2 x 2 in der rechten oberen Ecke (Schwerpunkte bei 2 und 3 m):
+    # x_s = y_s = (2 * 16 - 3 * 4) / 12
+    erg = schwerpunkt.ermittle_ergebnis_bd1({"teilflaechen": [
+        {"typ": "rechteck", "x": 0, "y": 0, "breite": 4, "hoehe": 4,
+         "aussparung": False},
+        {"typ": "rechteck", "x": 2, "y": 2, "breite": 2, "hoehe": 2,
+         "aussparung": True}]})
+    werte = werte_von(erg)
+    vergleiche("Mini-Test Aussparung", "x_s", (2 * 16 - 3 * 4) / 12, werte["x_s"])
+    vergleiche("Mini-Test Aussparung", "A", 12, werte["A"])
+
+
+def test_reibung_mini_test():
+    pruefe_mini_test_aufbau(reibung, 3)
+    liste = reibung.MINI_TEST
+    # Frage 2: Der Grenzwinkel für μ0 = 0,5 ist 26,6° (Modul), 30,0° wäre
+    # arcsin(0,5) und 63,4° arctan(1 / μ0)
+    erg = reibung.ermittle_ergebnis_bd1({
+        "aufgabe": "schiefe_ebene", "masse": 10, "winkel": 20, "mu0": 0.5})
+    eintraege = {e["name"]: e for e in erg["ergebnisse"]}
+    vergleiche("Mini-Test Grenzwinkel", "α_G",
+               math.degrees(math.atan(0.5)), eintraege["grenzwinkel"]["wert"])
+    frage = liste[1]
+    assert frage["optionen"][frage["richtig"]] == \
+        "Bis " + eintraege["grenzwinkel"]["anzeige"]
+    assert frage["optionen"][0] == "Bis " + hilfen.formatiere_wert(
+        math.degrees(math.asin(0.5)), "°")
+    assert frage["optionen"][2] == "Bis " + hilfen.formatiere_wert(
+        math.degrees(math.atan(1 / 0.5)), "°")
+    # Frage 3: 180° sind π im Bogenmaß, ein ganzer Umlauf wäre 2π
+    assert math.isclose(math.radians(180), math.pi)
+    assert "π" in liste[2]["optionen"][liste[2]["richtig"]]
+    assert "2π" not in liste[2]["optionen"][liste[2]["richtig"]]
+    # Frage 3 passt zur Seilreibung des Moduls: Bei 180° ist S1 = S2 · e^(μ · π)
+    erg = reibung.ermittle_ergebnis_bd1({
+        "aufgabe": "seilreibung", "mu": 0.3, "umschlingung": 180,
+        "bekannt": "S2", "kraft": 100})
+    assert erg["ok"] is True
+    vergleiche("Mini-Test Seilreibung", "S1", 100 * math.exp(0.3 * math.pi),
+               werte_von(erg)["S1"])
+
+
+def test_auflager_mini_test():
+    pruefe_mini_test_aufbau(auflager, 3)
+    liste = auflager.MINI_TEST
+    # Frage 2: Ersatzkraft 12 kN bei 3,5 m laut Modul
+    vergleiche("Mini-Test Streckenlast", "Q",
+               12, auflager.berechne_ersatzkraft(4, 2, 5))
+    vergleiche("Mini-Test Streckenlast", "x_Q",
+               3.5, auflager.berechne_angriffspunkt(2, 5))
+    assert liste[1]["optionen"][liste[1]["richtig"]] == "12 kN bei x = 3,5 m"
+    # Frage 3: Mit Bezugspunkt A folgt B direkt: B = Q · (x_Q - x_A) / Abstand
+    erg = auflager.ermittle_ergebnis_bd1(auflager_daten(
+        laenge=10, lager_a=0, lager_b=10,
+        strecken=[{"q": 4, "von": 2, "bis": 5}]))
+    werte = werte_von(erg)
+    vergleiche("Mini-Test Bezugspunkt A", "B", 12 * 3.5 / 10, werte["B"])
+    vergleiche("Mini-Test Bezugspunkt A", "A", 12 - 12 * 3.5 / 10, werte["A"])
+
+
+def test_mini_test_antwort_pruefen():
+    liste = schwerpunkt.MINI_TEST
+    # Richtige Antwort (Nummern zählen ab 1)
+    antwort = hilfen.pruefe_mini_test_antwort(liste, 1, liste[0]["richtig"] + 1)
+    assert antwort["ok"] is True
+    assert antwort["richtig"] is True
+    assert antwort["richtige_option"] == liste[0]["richtig"] + 1
+    assert antwort["begruendung"] == antwort["begruendung_richtig"]
+    assert antwort["begruendung"].startswith("Richtig.")
+    # Jede falsche Antwort zu jeder Frage
+    for modul in [auflager, schwerpunkt, reibung]:
+        for frage_nr in range(1, len(modul.MINI_TEST) + 1):
+            frage = modul.MINI_TEST[frage_nr - 1]
+            for option_nr in range(1, 4):
+                antwort = hilfen.pruefe_mini_test_antwort(
+                    modul.MINI_TEST, frage_nr, option_nr)
+                assert antwort["ok"] is True
+                assert antwort["richtig"] == (option_nr - 1 == frage["richtig"])
+                assert antwort["richtige_option"] == frage["richtig"] + 1
+                assert antwort["begruendung"] == frage["begruendungen"][option_nr - 1]
+                assert antwort["begruendung_richtig"].startswith("Richtig.")
+                if not antwort["richtig"]:
+                    assert antwort["begruendung"].startswith("Falsch.")
+    # Ungültige Nummern ergeben eine Fehlerantwort mit Feldnamen
+    for frage_nr, option_nr, feld in [
+            (0, 1, "frage_nr"), (4, 1, "frage_nr"), ("1", 1, "frage_nr"),
+            (1.0, 1, "frage_nr"), (True, 1, "frage_nr"), (None, 1, "frage_nr"),
+            (1, 0, "option_nr"), (1, 4, "option_nr"), (1, "2", "option_nr"),
+            (1, 2.0, "option_nr"), (1, False, "option_nr"), (1, None, "option_nr")]:
+        antwort = hilfen.pruefe_mini_test_antwort(liste, frage_nr, option_nr)
+        assert antwort["ok"] is False
+        assert antwort["fehler"][0]["feld"] == feld
+        assert antwort["fehler"][0]["text"].strip() != ""
+
+
+def test_reibung_erklaerungen():
+    pruefe_erklaerungen(reibung, [
+        "Haftung und Reibung", "Haftbedingung und Haftreibungskoeffizient",
+        "Typische Werte von μ0", "Haften, Grenzfall und Gleiten",
+        "Schiefe Ebene", "Haftungswinkel und Grenzwinkel",
+        "Zusätzliche Kraft F auf der schiefen Ebene",
+        "Seilreibung nach Euler-Eytelwein"])
+    quellen = {e["begriff"]: e["quelle"] for e in reibung.ERKLAERUNGEN}
+    assert "Tab. 9.1" in quellen["Typische Werte von μ0"]
+    assert "Beispiel 9.1" in quellen["Schiefe Ebene"]
+    assert "Gl. 9.5" in quellen["Haftungswinkel und Grenzwinkel"]
+    # Die Aufgabensammlung wird mit ihrem eigenen Titel genannt
+    kraft = quellen["Zusätzliche Kraft F auf der schiefen Ebene"]
+    assert "Aufgabe 8.1" in kraft and "Formeln und Aufgaben" in kraft
+    assert "9.9" in quellen["Seilreibung nach Euler-Eytelwein"]
+    # Der Grenzwinkel im Text (arctan μ0) stimmt mit der Rechnung überein
+    werte = werte_von(reibung.ermittle_ergebnis_bd1(rb_ebene(10, 20, 0.15)))
+    vergleiche("Grenzwinkel laut Erklärung", "alpha_G",
+               math.degrees(math.atan(0.15)), werte["grenzwinkel"])
+    # Die Werte aus Tab. 9.1 im Text stehen genau so im Text
+    text = [e["text"] for e in reibung.ERKLAERUNGEN
+            if e["begriff"] == "Typische Werte von μ0"][0]
+    for teil in ["Stahl auf Eis 0,03", "Stahl auf Stahl 0,15 bis 0,5",
+                 "Holz auf Holz 0,5", "Ski auf Schnee 0,1 bis 0,3"]:
+        assert teil in text, teil
+
+
+def test_hilfen_quellenangaben():
+    # Die gemeinsamen Quellenangaben nennen Buch, Auflage und Verlag; das
+    # Auflager-Modul verwendet dieselbe Angabe wie die anderen Module
+    assert "Technische Mechanik 1, Statik, 14. Aufl." in hilfen.QUELLE_BUCH
+    assert "13. Aufl." in hilfen.QUELLE_AUFGABEN
+    assert auflager.QUELLE_BUCH == hilfen.QUELLE_BUCH == schwerpunkt.QUELLE_BUCH
+
+
 ALLE_TESTS = [
     test_zahl_gueltige_texte,
     test_zahl_python_zahlen,
@@ -2435,6 +3303,44 @@ ALLE_TESTS = [
     # Aus dem Mutationstest
     test_reibung_rechenweg_seil_texte,
     test_reibung_vergleich_stellen_grenze,
+    # Auflager mit schrägen Kräften und Momenten (Erweiterung)
+    test_auflager_schraege_kraft_lehrbuch_beispiel_5_1,
+    test_auflager_winkel_randwerte,
+    test_auflager_einzelmoment_handrechnung,
+    test_auflager_einzelmoment_allein,
+    test_auflager_ohne_neue_felder_unveraendert,
+    test_auflager_superposition,
+    test_auflager_gleichgewichtsprobe_mit_schraegen_lasten,
+    test_auflager_neue_felder_fehlerhafte_eingaben,
+    test_auflager_ueberlauf_mit_neuen_feldern,
+    test_auflager_rechenweg_schraege_kraft_und_moment,
+    test_auflager_rechenweg_a_h_nennt_nur_waagerechte_anteile,
+    test_auflager_erklaerung_schraege_einzellast,
+    # Erklärungen für Schwerpunkt und Reibung
+    test_schwerpunkt_erklaerungen,
+    test_reibung_erklaerungen,
+    test_schwerpunkt_mini_test,
+    test_reibung_mini_test,
+    test_auflager_mini_test,
+    test_mini_test_antwort_pruefen,
+    test_hilfen_quellenangaben,
+    # Reibung mit Kraft F (Erweiterung)
+    test_reibung_kraft_lehrbuch_beispiel_9_1,
+    test_reibung_kraft_lehrbuch_aufgabe_8_1,
+    test_reibung_kraft_handrechnung,
+    test_reibung_kraft_ohne_kraft_haftet,
+    test_reibung_kraft_waagerecht_ohne_obere_grenze,
+    test_reibung_kraft_kleine_positive_untere_grenze,
+    test_reibung_kraft_randwerte,
+    test_reibung_kraft_senkrechte_wand_ohne_reibung,
+    test_reibung_kraft_gleichgewicht_der_grenzfaelle,
+    test_reibung_kraft_ergebnisformat,
+    test_reibung_kraft_fehlerhafte_eingaben,
+    test_reibung_kraft_ueberlauf,
+    test_reibung_kraft_rechenweg_parallel,
+    test_reibung_kraft_rechenweg_waagerecht,
+    test_reibung_kraft_rechenweg_stimmt_mit_ergebnis,
+    test_reibung_kraft_unveraendert_andere_aufgaben,
     test_auflager_warnschwelle_bei_kleinen_lasten,
     test_hilfen_sehr_lange_zahlen,
 ]

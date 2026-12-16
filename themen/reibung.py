@@ -2,25 +2,31 @@
 #
 # Thema 7: Haftung und Reibung
 #
-# Zwei Teilaufgaben (Datenformat, Abschnitt 7.3):
-#   - schiefe_ebene: Haftet oder gleitet ein Körper? Grenzwinkel der Haftung.
-#   - seilreibung:   Seilkräfte nach Euler-Eytelwein, S1 = S2 · e^(μ · α)
+# Drei Teilaufgaben (Datenformat, Abschnitt 7.3):
+#   - schiefe_ebene:       Haftet oder gleitet ein Körper? Grenzwinkel der Haftung.
+#   - schiefe_ebene_kraft: Zusätzlich greift eine Kraft F an. In welchem Bereich
+#                          von F bleibt der Körper in Ruhe? (Entwurf, Erweiterung)
+#   - seilreibung:         Seilkräfte nach Euler-Eytelwein, S1 = S2 · e^(μ · α)
 # Kräfte in N, Winkel in °, Masse in kg, g = 9,81 m/s².
 #
 # Aufbau dieser Datei:
 #   1. Konstanten
 #   2. Berechnungsfunktionen (jede Größe in einer eigenen Funktion)
-#   3. Klassen für die beiden Aufgaben (SchiefeEbene, Seil)
+#   3. Klassen für die Aufgaben (SchiefeEbene, SchiefeEbeneKraft, Seil)
 #   4. Eingabeprüfung: pruefe_eingabe_bd1
 #   5. Berechnung:     ermittle_ergebnis_bd1
 #   6. Rechenweg:      ermittle_rechenweg_bd1
 #
-# Für dieses Thema gibt es keine Skizze im Modul und keinen Übungsmodus.
+# Für dieses Thema gibt es keine Skizze im Modul und keinen Übungsmodus,
+# aber Erklärungen und Mini-Test für den Theorie-Bereich (ERKLAERUNGEN,
+# MINI_TEST, Entwurf).
 # Hilfsfunktionen für Zahlen und Rückgabeformate stehen in hilfen.py.
 
 import math
 
 from hilfen import (
+    QUELLE_AUFGABEN,
+    QUELLE_BUCH,
     ergebnis_eintrag,
     fehler_antwort,
     fehler_eintrag,
@@ -40,13 +46,18 @@ from hilfen import (
 EINGABEFELDER = [
     {"name": "aufgabe", "label": "Aufgabe", "art": "auswahl", "optionen": [
         {"wert": "schiefe_ebene", "text": "Schiefe Ebene"},
+        {"wert": "schiefe_ebene_kraft", "text": "Schiefe Ebene mit Kraft F"},
         {"wert": "seilreibung", "text": "Seilreibung"}]},
     {"name": "masse", "label": "Masse", "art": "zahl", "einheit": "kg",
-     "gilt_fuer": {"aufgabe": "schiefe_ebene"}},
+     "gilt_fuer": {"aufgabe": ["schiefe_ebene", "schiefe_ebene_kraft"]}},
     {"name": "winkel", "label": "Neigungswinkel", "art": "zahl", "einheit": "°",
-     "gilt_fuer": {"aufgabe": "schiefe_ebene"}},
+     "gilt_fuer": {"aufgabe": ["schiefe_ebene", "schiefe_ebene_kraft"]}},
     {"name": "mu0", "label": "Haftreibungskoeffizient", "art": "zahl",
-     "gilt_fuer": {"aufgabe": "schiefe_ebene"}},
+     "gilt_fuer": {"aufgabe": ["schiefe_ebene", "schiefe_ebene_kraft"]}},
+    {"name": "kraftrichtung", "label": "Richtung der Kraft F", "art": "auswahl",
+     "gilt_fuer": {"aufgabe": "schiefe_ebene_kraft"}, "optionen": [
+         {"wert": "parallel", "text": "parallel zur Ebene (nach oben)"},
+         {"wert": "waagerecht", "text": "waagerecht (gegen den Hang)"}]},
     {"name": "mu", "label": "Haftreibungskoeffizient", "art": "zahl",
      "gilt_fuer": {"aufgabe": "seilreibung"}},
     {"name": "umschlingung", "label": "Umschlingungswinkel", "art": "zahl",
@@ -59,6 +70,124 @@ EINGABEFELDER = [
      "gilt_fuer": {"aufgabe": "seilreibung"}},
 ]
 
+# Erklärungen für den Theorie-Bereich (gleiches Format wie im Auflager-Modul).
+# Die Seitenangaben beziehen sich auf QUELLE_BUCH (Kapitel 9, Haftung und
+# Reibung) und, wo genannt, auf QUELLE_AUFGABEN. Das Lehrbuch sagt
+# "Haftungskoeffizient" und "Haftungskraft"; das Tool nennt μ0 den
+# Haftreibungskoeffizienten.
+ERKLAERUNGEN = [
+    {"begriff": "Haftung und Reibung",
+     "text": ("Solange ein Körper in Ruhe bleibt, hält ihn die Haftungskraft "
+              "H fest. Sie ist eine Reaktionskraft und folgt aus den "
+              "Gleichgewichtsbedingungen. Rutscht der Körper, wirkt "
+              "stattdessen die Reibungskraft R entgegen der Bewegung. Beides "
+              "entsteht durch die Rauigkeit der Oberflächen. Das Tool "
+              "behandelt nur trockene Reibung."),
+     "quelle": QUELLE_BUCH + ", S. 247 f. (Abschn. 9.1)"},
+    {"begriff": "Haftbedingung und Haftreibungskoeffizient",
+     "text": ("Die Haftungskraft kann höchstens H0 = μ0 · N werden. N ist die "
+              "Normalkraft, μ0 der Haftreibungskoeffizient. Er hängt von der "
+              "Rauigkeit der Flächen ab, nicht von ihrer Größe. Ein Körper "
+              "haftet, solange H ≤ μ0 · N gilt."),
+     "quelle": QUELLE_BUCH + ", S. 249 (Abschn. 9.2, Gl. 9.3 und 9.4a)"},
+    {"begriff": "Typische Werte von μ0",
+     "text": ("Die Werte stammen aus Versuchen und sind nur in Grenzen "
+              "angegeben. Beispiele: Stahl auf Eis 0,03; Stahl auf Stahl 0,15 "
+              "bis 0,5; Holz auf Holz 0,5; Ski auf Schnee 0,1 bis 0,3."),
+     "quelle": QUELLE_BUCH + ", S. 249 (Tab. 9.1)"},
+    {"begriff": "Haften, Grenzfall und Gleiten",
+     "text": ("Es gibt drei Fälle. Bei H < μ0 · N bleibt der Körper in Ruhe. "
+              "Bei H = μ0 · N bleibt er gerade noch in Ruhe (Grenzfall der "
+              "Haftung). Rutscht er, wirkt die Reibungskraft R = μ · N mit dem "
+              "Reibungskoeffizienten μ."),
+     "quelle": QUELLE_BUCH + ", S. 251 f. (Abschn. 9.2, Gl. 9.6)"},
+    {"begriff": "Schiefe Ebene",
+     "text": ("Ein Körper mit dem Gewicht G liegt auf einer Ebene mit dem "
+              "Neigungswinkel α. Das Gewicht zerfällt in die Normalkraft "
+              "N = G · cos α senkrecht zur Ebene und die Hangabtriebskraft "
+              "G · sin α entlang der Ebene. Der Körper haftet, solange "
+              "G · sin α ≤ μ0 · G · cos α gilt."),
+     "quelle": QUELLE_BUCH + ", S. 252 f. (Beispiel 9.1)"},
+    {"begriff": "Haftungswinkel und Grenzwinkel",
+     "text": ("Der Haftungswinkel ρ0 ist ein Maß für den "
+              "Haftreibungskoeffizienten: tan ρ0 = μ0. Ohne weitere Kraft "
+              "bleibt ein Körper auf der schiefen Ebene in Ruhe, solange "
+              "α ≤ ρ0 gilt. Der Grenzwinkel der Haftung ist also "
+              "α_G = arctan(μ0)."),
+     "quelle": QUELLE_BUCH + ", S. 250 (Gl. 9.5) und S. 254 (Beispiel 9.1)"},
+    {"begriff": "Zusätzliche Kraft F auf der schiefen Ebene",
+     "text": ("Greift zusätzlich eine Kraft F an, bleibt der Körper in Ruhe, "
+              "wenn F zwischen zwei Grenzen liegt. Wirkt F parallel zur Ebene "
+              "nach oben: G · (sin α − μ0 · cos α) ≤ F ≤ G · (sin α + μ0 · "
+              "cos α). Wirkt F waagerecht gegen den Hang: "
+              "tan(α − ρ0) ≤ F / G ≤ tan(α + ρ0). Ist die untere Grenze "
+              "negativ, haftet der Körper schon ohne Kraft. Beim waagerechten "
+              "Fall gibt es im Tool keine obere Grenze, wenn "
+              "cos α − μ0 · sin α nicht positiv ist."),
+     "quelle": (QUELLE_BUCH + ", S. 252-254 (Beispiel 9.1, parallele Kraft); "
+                + QUELLE_AUFGABEN + ", S. 208 (Aufgabe 8.1, waagerechte "
+                "Kraft)")},
+    {"begriff": "Seilreibung nach Euler-Eytelwein",
+     "text": ("Wird ein Seil um einen rauen Pfosten oder eine Rolle gelegt, "
+              "stehen die beiden Seilkräfte im festen Verhältnis: "
+              "S1 = S2 · e^(μ · α). S1 ist die größere Kraft, α der "
+              "Umschlingungswinkel im Bogenmaß (180° entspricht π). Für ein "
+              "haftendes Seil gilt der Haftreibungskoeffizient μ0, für ein "
+              "rutschendes Seil der Reibungskoeffizient μ."),
+     "quelle": QUELLE_BUCH + ", S. 259-261 (Abschn. 9.3, Gl. 9.8, 9.9 "
+               "und 9.11)"},
+]
+
+# Mini-Test für den Theorie-Bereich (Aufbau wie im Schwerpunkt-Modul): drei
+# Fragen mit je drei Antworten, genau eine ist richtig. "richtig" ist die
+# Nummer der richtigen Antwort in "optionen" (ab 0), "begruendungen" erklärt
+# zu jeder Antwort, warum sie stimmt oder nicht, "begriff" nennt die
+# Erklärung in ERKLAERUNGEN mit der Quelle.
+MINI_TEST = [
+    {"frage": ("Wann haftet ein Körper auf einer rauen Unterlage? H ist die "
+               "Haftungskraft, N die Normalkraft, μ0 der "
+               "Haftreibungskoeffizient."),
+     "optionen": ["Solange H ≤ μ0 · N gilt.",
+                  "Solange H ≥ μ0 · N gilt.",
+                  "Solange H = N gilt."],
+     "richtig": 0,
+     "begruendungen": [
+         ("Richtig. Die Haftungskraft kann höchstens H0 = μ0 · N werden. "
+          "Bis zu diesem Wert bleibt der Körper in Ruhe."),
+         ("Falsch. Das Zeichen steht verkehrt herum. Wäre H größer als "
+          "μ0 · N, könnte die Unterlage die Kraft nicht mehr aufnehmen und "
+          "der Körper würde gleiten."),
+         ("Falsch. Die Haftungskraft liegt entlang der Fläche, die "
+          "Normalkraft senkrecht dazu. Der Haftreibungskoeffizient "
+          "verknüpft sie, sie sind nicht gleich.")],
+     "begriff": "Haftbedingung und Haftreibungskoeffizient"},
+    {"frage": ("Ein Körper liegt auf einer schiefen Ebene, es wirkt keine "
+               "weitere Kraft. Der Haftreibungskoeffizient ist μ0 = 0,5. Bis "
+               "zu welchem Neigungswinkel bleibt er in Ruhe?"),
+     "optionen": ["Bis 30,0°", "Bis 26,6°", "Bis 63,4°"],
+     "richtig": 1,
+     "begruendungen": [
+         ("Falsch. 30° ist arcsin(0,5). Der Grenzwinkel folgt aber aus "
+          "tan α_G = μ0, nicht aus dem Sinus."),
+         ("Richtig. Der Grenzwinkel ist α_G = arctan(μ0) = arctan(0,5) "
+          "≈ 26,6°. Bei größeren Winkeln gleitet der Körper."),
+         ("Falsch. 63,4° ist arctan(1 / μ0) = arctan(2), also der "
+          "Kehrwert. Der Grenzwinkel ist arctan(μ0).")],
+     "begriff": "Haftungswinkel und Grenzwinkel"},
+    {"frage": ("Ein Seil ist einmal halb um einen Pfosten geschlungen "
+               "(Umschlingung 180°). Welchen Wert setzt man in "
+               "S1 = S2 · e^(μ · α) für α ein?"),
+     "optionen": ["α = 180", "α = π (≈ 3,14)", "α = 2π (≈ 6,28)"],
+     "richtig": 1,
+     "begruendungen": [
+         ("Falsch. Im Exponenten steht der Winkel im Bogenmaß, nicht in "
+          "Grad. Mit 180 würde e^(μ · 180) viel zu groß."),
+         ("Richtig. α wird im Bogenmaß eingesetzt, und 180° entspricht π."),
+         ("Falsch. 2π sind 360°, also ein ganzer Umlauf. Das Seil liegt hier "
+          "nur über einen halben Umlauf (180°) am Pfosten.")],
+     "begriff": "Seilreibung nach Euler-Eytelwein"},
+]
+
 # Erdbeschleunigung in m/s²
 G_ERDE = 9.81
 
@@ -66,6 +195,8 @@ G_ERDE = 9.81
 ZAHLENFELDER = {
     "schiefe_ebene": [("masse", "Masse"), ("winkel", "Neigungswinkel"),
                       ("mu0", "Haftreibungskoeffizient")],
+    "schiefe_ebene_kraft": [("masse", "Masse"), ("winkel", "Neigungswinkel"),
+                            ("mu0", "Haftreibungskoeffizient")],
     "seilreibung": [("mu", "Haftreibungskoeffizient"),
                     ("umschlingung", "Umschlingungswinkel"),
                     ("kraft", "Bekannte Kraft")],
@@ -73,7 +204,18 @@ ZAHLENFELDER = {
 
 # Anzeigenamen der Aufgaben im Dativ (für Meldungen "passt nicht zu ...")
 AUFGABEN_NAMEN = {"schiefe_ebene": "der schiefen Ebene",
+                  "schiefe_ebene_kraft": "der schiefen Ebene mit Kraft",
                   "seilreibung": "der Seilreibung"}
+
+# Erlaubte Richtungen der Kraft F (Aufgabe schiefe_ebene_kraft):
+#   parallel:   F wirkt parallel zur Ebene nach oben (Gross et al., Beispiel 9.1)
+#   waagerecht: F wirkt waagerecht gegen den Hang (Aufgabe 8.1 der Aufgabensammlung)
+KRAFTRICHTUNGEN = ("parallel", "waagerecht")
+
+# Ist der Nenner der oberen Grenze (waagerechte Kraft) nicht größer als dieser
+# Wert, gibt es keine obere Grenze für F: Der Körper haftet dann bei jeder
+# großen Kraft, weil F selbst die Normalkraft stark erhöht.
+NENNER_GRENZE = 1e-9
 
 # Grenzfall der Haftung: Hangabtriebskraft und größte Haftkraft gelten als
 # gleich, wenn math.isclose sie mit diesen Toleranzen als gleich ansieht
@@ -142,6 +284,36 @@ def berechne_status(hangabtriebskraft, haftkraft_max):
     return "gleitet", False
 
 
+def berechne_cosinus(winkel):
+    # cos(α) mit Winkel in Grad. Bei genau 90° ist er 0 (sonst Rechenrest).
+    if winkel == 90:
+        return 0.0
+    return math.cos(math.radians(winkel))
+
+
+def berechne_kraft_zaehler(hangabtriebskraft, haftkraft_ohne_f, vorzeichen):
+    # Zähler der Grenzkräfte: G · (sin α ± μ0 · cos α) = F_H ± μ0 · G · cos α
+    #   vorzeichen = +1: obere Grenze (Körper rutscht fast nach oben)
+    #   vorzeichen = -1: untere Grenze (Körper rutscht fast nach unten)
+    return hangabtriebskraft + vorzeichen * haftkraft_ohne_f
+
+
+def berechne_kraft_nenner(winkel, mu0, richtung, vorzeichen):
+    # Nenner der Grenzkräfte:
+    #   parallel:   1 (die Kraft F ändert die Normalkraft nicht)
+    #   waagerecht: cos α - vorzeichen · μ0 · sin α
+    #               (die Kraft F erhöht die Normalkraft um F · sin α)
+    if richtung == "parallel":
+        return 1.0
+    sinus = math.sin(math.radians(winkel))
+    return berechne_cosinus(winkel) - vorzeichen * mu0 * sinus
+
+
+def ist_kraft_unbegrenzt(nenner_max):
+    # Keine obere Grenze, wenn der Nenner der oberen Grenze nicht positiv ist
+    return nenner_max <= NENNER_GRENZE
+
+
 def berechne_bogenmass(winkel_grad):
     # Umschlingungswinkel im Bogenmaß: α = φ · π / 180
     return math.radians(winkel_grad)
@@ -203,6 +375,63 @@ class SchiefeEbene:
         return berechne_status(self.hangabtriebskraft(), self.haftkraft_max())
 
 
+class SchiefeEbeneKraft:
+    # Körper auf einer schiefen Ebene mit zusätzlicher Kraft F. Gesucht ist der
+    # Bereich von F, in dem der Körper in Ruhe bleibt. Die Teilgrößen ohne F
+    # liefert eine SchiefeEbene.
+
+    def __init__(self, masse, winkel, mu0, richtung):
+        self.ebene = SchiefeEbene(masse, winkel, mu0)
+        self.winkel = winkel          # in °
+        self.mu0 = mu0                # ohne Einheit
+        self.richtung = richtung      # "parallel" oder "waagerecht"
+
+    def haftkraft_ohne_f(self):
+        # μ0 · G · cos α in N (Haftkraft ohne den Einfluss von F)
+        return self.ebene.haftkraft_max()
+
+    def zaehler_max(self):
+        # Zähler der oberen Grenze in N
+        return berechne_kraft_zaehler(self.ebene.hangabtriebskraft(),
+                                      self.haftkraft_ohne_f(), 1)
+
+    def zaehler_min(self):
+        # Zähler der unteren Grenze in N (kann negativ sein)
+        return berechne_kraft_zaehler(self.ebene.hangabtriebskraft(),
+                                      self.haftkraft_ohne_f(), -1)
+
+    def nenner_max(self):
+        # Nenner der oberen Grenze (ohne Einheit)
+        return berechne_kraft_nenner(self.winkel, self.mu0, self.richtung, 1)
+
+    def nenner_min(self):
+        # Nenner der unteren Grenze (ohne Einheit)
+        return berechne_kraft_nenner(self.winkel, self.mu0, self.richtung, -1)
+
+    def kraft_min_roh(self):
+        # Untere Grenze ohne Begrenzung auf 0 in N (kann negativ sein)
+        return self.zaehler_min() / self.nenner_min()
+
+    def haftet_ohne_kraft(self):
+        # Wenn die rohe untere Grenze nicht positiv ist, haftet der Körper
+        # schon ohne die Kraft F
+        return self.kraft_min_roh() <= 0
+
+    def kraft_min(self):
+        # Kleinste Kraft F in N; eine negative Grenze zählt als 0
+        return max(0.0, self.kraft_min_roh())
+
+    def ist_begrenzt(self):
+        # True, wenn es eine obere Grenze für F gibt
+        return not ist_kraft_unbegrenzt(self.nenner_max())
+
+    def kraft_max(self):
+        # Größte Kraft F in N, oder None ohne obere Grenze
+        if not self.ist_begrenzt():
+            return None
+        return self.zaehler_max() / self.nenner_max()
+
+
 class Seil:
     # Seil über einer rauen Fläche (Euler-Eytelwein). S1 ist die größere
     # Seite, S2 die kleinere. "bekannt" nennt die gegebene Kraft.
@@ -250,7 +479,8 @@ def pruefe_eingabe_bd1(daten):
     if not isinstance(aufgabe, str) or aufgabe not in ZAHLENFELDER:
         return fehler_antwort([fehler_eintrag(
             "aufgabe", "Die Aufgabe ist unbekannt. Erlaubt sind "
-                       "Schiefe Ebene und Seilreibung.")])
+                       "Schiefe Ebene, Schiefe Ebene mit Kraft F und "
+                       "Seilreibung.")])
 
     fehlerliste = []
 
@@ -261,6 +491,8 @@ def pruefe_eingabe_bd1(daten):
         erlaubt.append(feldname)
     if aufgabe == "seilreibung":
         erlaubt.append("bekannt")
+    if aufgabe == "schiefe_ebene_kraft":
+        erlaubt.append("kraftrichtung")
     # Unbekannte oder fremde Angaben melden
     for name in daten:
         if name not in erlaubt:
@@ -290,11 +522,32 @@ def pruefe_eingabe_bd1(daten):
         else:
             werte["bekannt"] = bekannt
 
+    # Richtung der Kraft F
+    if aufgabe == "schiefe_ebene_kraft":
+        richtung = daten.get("kraftrichtung")
+        if richtung is None:
+            fehlerliste.append(fehler_eintrag(
+                "kraftrichtung", "Es fehlt die Angabe der Richtung der Kraft F."))
+        elif not isinstance(richtung, str) or richtung not in KRAFTRICHTUNGEN:
+            fehlerliste.append(fehler_eintrag(
+                "kraftrichtung", "Die Richtung der Kraft F muss „parallel“ "
+                                 "oder „waagerecht“ sein."))
+        else:
+            werte["kraftrichtung"] = richtung
+
     # Wertebereiche (nur für Zahlen, die gelesen werden konnten)
-    if aufgabe == "schiefe_ebene":
+    if aufgabe in ("schiefe_ebene", "schiefe_ebene_kraft"):
         _pruefe_bereiche_schiefe_ebene(werte, fehlerliste)
     else:
         _pruefe_bereiche_seilreibung(werte, fehlerliste)
+
+    # Sonderfall: Eine senkrechte Wand ohne Reibung kann der Körper bei
+    # waagerechter Kraft nicht halten (F wirkt dann nur senkrecht zur Wand).
+    if (werte.get("kraftrichtung") == "waagerecht" and werte.get("winkel") == 90
+            and werte.get("mu0") == 0):
+        fehlerliste.append(fehler_eintrag(
+            "mu0", "Bei 90° und μ0 = 0 kann keine waagerechte Kraft den "
+                   "Körper halten."))
 
     # Bei Fehlern gibt es nur die Fehlermeldungen, keine Teilergebnisse
     if len(fehlerliste) > 0:
@@ -359,6 +612,28 @@ def _berechne(daten):
             "grenzfall": grenzfall,
         }
 
+    if daten["aufgabe"] == "schiefe_ebene_kraft":
+        k = SchiefeEbeneKraft(daten["masse"], daten["winkel"], daten["mu0"],
+                              daten["kraftrichtung"])
+        return {
+            "daten": daten,
+            "aufgabe": "schiefe_ebene_kraft",
+            "objekt": k,
+            "gewichtskraft": k.ebene.gewichtskraft(),
+            "normalkraft": k.ebene.normalkraft(),
+            "hangabtriebskraft": k.ebene.hangabtriebskraft(),
+            "haftkraft_ohne_f": k.haftkraft_ohne_f(),
+            "zaehler_max": k.zaehler_max(),
+            "zaehler_min": k.zaehler_min(),
+            "nenner_max": k.nenner_max(),
+            "nenner_min": k.nenner_min(),
+            "kraft_min_roh": k.kraft_min_roh(),
+            "kraft_min": k.kraft_min(),
+            "kraft_max": k.kraft_max(),
+            "begrenzt": k.ist_begrenzt(),
+            "haftet_ohne_kraft": k.haftet_ohne_kraft(),
+        }
+
     seil = Seil(daten["mu"], daten["umschlingung"], daten["bekannt"],
                 daten["kraft"])
     s1, s2 = seil.kraefte()
@@ -391,6 +666,18 @@ def _rechne(daten):
         for wert in zu_pruefen:
             if not math.isfinite(wert):
                 return None, _zu_gross_fehler()
+    elif rechnung["aufgabe"] == "schiefe_ebene_kraft":
+        zu_pruefen = [rechnung["gewichtskraft"], rechnung["zaehler_max"],
+                      rechnung["zaehler_min"], rechnung["nenner_max"],
+                      rechnung["nenner_min"], rechnung["kraft_min_roh"],
+                      rechnung["kraft_min"]]
+        # Die obere Grenze gibt es nur, wenn sie begrenzt ist
+        if rechnung["begrenzt"]:
+            zu_pruefen.append(rechnung["kraft_max"])
+        # Jeder berechnete Wert muss endlich sein
+        for wert in zu_pruefen:
+            if not math.isfinite(wert):
+                return None, _zu_gross_fehler()
     else:
         # Beide Seilkräfte müssen endlich und größer als 0 sein. Ein sehr
         # großer Faktor kann die kleinere Kraft auf 0 abrunden.
@@ -414,6 +701,22 @@ def _fazit_text(status, grenzfall):
     if status == "haftet":
         return "Der Körper haftet."
     return "Der Körper gleitet."
+
+
+def _fazit_text_kraft(rechnung):
+    # Hauptaussage der schiefen Ebene mit Kraft F
+    kleinste = formatiere_wert(rechnung["kraft_min"], "N")
+    if rechnung["begrenzt"]:
+        groesste = formatiere_wert(rechnung["kraft_max"], "N")
+        if rechnung["haftet_ohne_kraft"]:
+            return (f"Der Körper haftet auch ohne Kraft, solange F höchstens "
+                    f"{groesste} beträgt.")
+        return (f"Der Körper haftet, wenn F zwischen {kleinste} und "
+                f"{groesste} liegt.")
+    if rechnung["haftet_ohne_kraft"]:
+        return "Der Körper haftet bei jeder Kraft F ≥ 0 N."
+    return (f"Der Körper haftet, wenn F mindestens {kleinste} beträgt. "
+            f"Nach oben ist F nicht begrenzt.")
 
 
 def ermittle_ergebnis_bd1(daten):
@@ -441,6 +744,24 @@ def ermittle_ergebnis_bd1(daten):
             "ergebnisse": ergebnisse,
             "extra": {"status": rechnung["status"],
                       "grenzfall": rechnung["grenzfall"]},
+            "hinweise": [],
+        }
+
+    if rechnung["aufgabe"] == "schiefe_ebene_kraft":
+        ergebnisse = [ergebnis_eintrag(
+            "kraft_min", "Kleinste Kraft F_min", rechnung["kraft_min"], "N")]
+        # Die größte Kraft gibt es nur mit oberer Grenze
+        if rechnung["begrenzt"]:
+            ergebnisse.append(ergebnis_eintrag(
+                "kraft_max", "Größte Kraft F_max", rechnung["kraft_max"], "N"))
+        return {
+            "ok": True,
+            "daten": rechnung["daten"],
+            "fazit": _fazit_text_kraft(rechnung),
+            "ergebnisse": ergebnisse,
+            "extra": {"kraftrichtung": rechnung["daten"]["kraftrichtung"],
+                      "begrenzt": rechnung["begrenzt"],
+                      "haftet_ohne_kraft": rechnung["haftet_ohne_kraft"]},
             "hinweise": [],
         }
 
@@ -576,6 +897,167 @@ def _rechenweg_schiefe_ebene(rechnung):
     return schritte
 
 
+def _rechenweg_kraft_parallel(rechnung):
+    # Schritte für die Kraft F parallel zur Ebene (nach oben)
+    daten = rechnung["daten"]
+    winkel = daten["winkel"]
+    mu0 = daten["mu0"]
+    gewicht = rechnung["gewichtskraft"]
+    f_n = rechnung["normalkraft"]
+    f_h = rechnung["hangabtriebskraft"]
+    f_haft = rechnung["haftkraft_ohne_f"]
+
+    schritte = []
+
+    schritte.append(_schritt(
+        titel="Gewichtskraft",
+        text="Das Gewicht wirkt senkrecht nach unten (g = 9,81 m/s²).",
+        formel="G = m · g",
+        einsetzen=f"G = {_wert_text(daten['masse'], 'kg')} · 9,81 m/s²",
+        ergebnis=f"G = {formatiere_wert(gewicht, 'N')}"))
+
+    schritte.append(_schritt(
+        titel="Normalkraft",
+        text="Die Kraft F wirkt parallel zur Ebene und ändert die "
+             "Normalkraft nicht.",
+        formel="F_N = G · cos(α)",
+        einsetzen=f"F_N = {formatiere_wert(gewicht, 'N')} · "
+                  f"cos({_wert_text(winkel, '°')})",
+        ergebnis=f"F_N = {formatiere_wert(f_n, 'N')}"))
+
+    schritte.append(_schritt(
+        titel="Hangabtriebskraft",
+        formel="F_H = G · sin(α)",
+        einsetzen=f"F_H = {formatiere_wert(gewicht, 'N')} · "
+                  f"sin({_wert_text(winkel, '°')})",
+        ergebnis=f"F_H = {formatiere_wert(f_h, 'N')}"))
+
+    schritte.append(_schritt(
+        titel="Größtmögliche Haftkraft",
+        formel="F_H,max = μ0 · F_N",
+        einsetzen=f"F_H,max = {formatiere_kurz(mu0)} · "
+                  f"{formatiere_wert(f_n, 'N')}",
+        ergebnis=f"F_H,max = {formatiere_wert(f_haft, 'N')}"))
+
+    schritte.append(_schritt(
+        titel="Größte Kraft F_max",
+        text="Bei F_max ist der Körper kurz davor, nach oben zu rutschen. "
+             "Die Haftkraft wirkt dann nach unten.",
+        formel="F_max = F_H + F_H,max",
+        einsetzen=f"F_max = {formatiere_wert(f_h, 'N')} + "
+                  f"{formatiere_wert(f_haft, 'N')}",
+        ergebnis=f"F_max = {formatiere_wert(rechnung['kraft_max'], 'N')}"))
+
+    # Untere Grenze: Ist sie negativ, haftet der Körper schon ohne Kraft
+    if rechnung["haftet_ohne_kraft"]:
+        text_min = ("Der Wert ist nicht positiv: Der Körper haftet schon "
+                    "ohne Kraft. Die kleinste Kraft ist daher 0.")
+    else:
+        text_min = ("Bei F_min ist der Körper kurz davor, nach unten zu "
+                    "rutschen. Die Haftkraft wirkt dann nach oben.")
+    schritte.append(_schritt(
+        titel="Kleinste Kraft F_min",
+        text=text_min,
+        formel="F_min = F_H - F_H,max",
+        einsetzen=f"F_min = {formatiere_wert(f_h, 'N')} - "
+                  f"{formatiere_wert(f_haft, 'N')} = "
+                  f"{formatiere_wert(rechnung['kraft_min_roh'], 'N')}",
+        ergebnis=f"F_min = {formatiere_wert(rechnung['kraft_min'], 'N')}"))
+
+    schritte.append(_bereich_schritt(rechnung))
+    return schritte
+
+
+def _bereich_schritt(rechnung):
+    # Letzter Schritt beider Richtungen: Bereich, in dem der Körper haftet
+    if rechnung["begrenzt"]:
+        formel = "F_min ≤ F ≤ F_max"
+        einsetzen = (f"{formatiere_wert(rechnung['kraft_min'], 'N')} ≤ F ≤ "
+                     f"{formatiere_wert(rechnung['kraft_max'], 'N')}")
+    else:
+        formel = "F ≥ F_min"
+        einsetzen = f"F ≥ {formatiere_wert(rechnung['kraft_min'], 'N')}"
+    return _schritt(
+        titel="Bereich der Kraft",
+        text="In diesem Bereich bleibt der Körper in Ruhe.",
+        formel=formel, einsetzen=einsetzen,
+        ergebnis=_fazit_text_kraft(rechnung))
+
+
+def _rechenweg_kraft_waagerecht(rechnung):
+    # Schritte für die waagerechte Kraft F gegen den Hang
+    daten = rechnung["daten"]
+    winkel = daten["winkel"]
+    mu0 = daten["mu0"]
+    gewicht = rechnung["gewichtskraft"]
+    w = _wert_text(winkel, "°")
+    m = formatiere_kurz(mu0)
+    g_text = formatiere_wert(gewicht, "N")
+
+    schritte = []
+
+    schritte.append(_schritt(
+        titel="Gewichtskraft",
+        text="Das Gewicht wirkt senkrecht nach unten (g = 9,81 m/s²).",
+        formel="G = m · g",
+        einsetzen=f"G = {_wert_text(daten['masse'], 'kg')} · 9,81 m/s²",
+        ergebnis=f"G = {g_text}"))
+
+    schritte.append(_schritt(
+        titel="Gleichgewicht an den Grenzen",
+        text="Die waagerechte Kraft F erhöht die Normalkraft: "
+             "F_N = G · cos(α) + F · sin(α). Parallel zur Ebene gilt "
+             "F · cos(α) - G · sin(α) = ± μ0 · F_N. Das Pluszeichen gehört "
+             "zur oberen Grenze (Körper rutscht nach oben), das Minuszeichen "
+             "zur unteren (Körper rutscht nach unten).",
+        formel="F · cos(α) - G · sin(α) = ± μ0 · (G · cos(α) + F · sin(α))",
+        einsetzen=f"G = {g_text}, α = {w}, μ0 = {m}",
+        ergebnis="F · (cos(α) ∓ μ0 · sin(α)) = G · (sin(α) ± μ0 · cos(α))"))
+
+    # Obere Grenze: nur mit positivem Nenner
+    nenner_max = rechnung["nenner_max"]
+    zeile_nenner = (f"cos({w}) - {m} · sin({w}) = "
+                    f"{formatiere_zahl(nenner_max, 4)}")
+    if rechnung["begrenzt"]:
+        schritte.append(_schritt(
+            titel="Größte Kraft F_max",
+            text="Bei F_max ist der Körper kurz davor, nach oben zu rutschen.",
+            formel="F_max = G · (sin(α) + μ0 · cos(α)) / "
+                   "(cos(α) - μ0 · sin(α))",
+            einsetzen=f"F_max = {g_text} · (sin({w}) + {m} · cos({w})) / "
+                      f"(cos({w}) - {m} · sin({w}))",
+            ergebnis=f"F_max = {formatiere_wert(rechnung['kraft_max'], 'N')}"))
+    else:
+        schritte.append(_schritt(
+            titel="Größte Kraft F_max",
+            text="Der Nenner der oberen Grenze ist nicht positiv. Dann gibt "
+                 "es keine obere Grenze: Eine größere Kraft drückt den "
+                 "Körper zugleich stärker an die Ebene, sodass er nicht nach "
+                 "oben rutscht.",
+            formel="cos(α) - μ0 · sin(α) ≤ 0: keine obere Grenze",
+            einsetzen=zeile_nenner,
+            ergebnis="F_max: keine obere Grenze"))
+
+    # Untere Grenze
+    if rechnung["haftet_ohne_kraft"]:
+        text_min = ("Der Wert ist nicht positiv: Der Körper haftet schon "
+                    "ohne Kraft. Die kleinste Kraft ist daher 0.")
+    else:
+        text_min = ("Bei F_min ist der Körper kurz davor, nach unten zu "
+                    "rutschen.")
+    schritte.append(_schritt(
+        titel="Kleinste Kraft F_min",
+        text=text_min,
+        formel="F_min = G · (sin(α) - μ0 · cos(α)) / (cos(α) + μ0 · sin(α))",
+        einsetzen=f"F_min = {g_text} · (sin({w}) - {m} · cos({w})) / "
+                  f"(cos({w}) + {m} · sin({w})) = "
+                  f"{formatiere_wert(rechnung['kraft_min_roh'], 'N')}",
+        ergebnis=f"F_min = {formatiere_wert(rechnung['kraft_min'], 'N')}"))
+
+    schritte.append(_bereich_schritt(rechnung))
+    return schritte
+
+
 def _rechenweg_seilreibung(rechnung):
     # Schritte für die Seilreibung
     daten = rechnung["daten"]
@@ -631,4 +1113,9 @@ def ermittle_rechenweg_bd1(daten):
         return []
     if rechnung["aufgabe"] == "schiefe_ebene":
         return _rechenweg_schiefe_ebene(rechnung)
+    if rechnung["aufgabe"] == "schiefe_ebene_kraft":
+        # Die Richtung der Kraft bestimmt die Formeln
+        if rechnung["daten"]["kraftrichtung"] == "parallel":
+            return _rechenweg_kraft_parallel(rechnung)
+        return _rechenweg_kraft_waagerecht(rechnung)
     return _rechenweg_seilreibung(rechnung)

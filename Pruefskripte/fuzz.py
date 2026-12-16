@@ -46,12 +46,17 @@ def mutiere(daten):
 GUELTIG = {
     auflager: [{"laenge": 6, "lager_a": 0, "lager_b": 6,
                 "einzellasten": [{"kraft": 10, "position": 2}],
-                "streckenlasten": [{"q": 5, "von": 0, "bis": 4}]}],
+                "streckenlasten": [{"q": 5, "von": 0, "bis": 4}]},
+               {"laenge": 6, "lager_a": 0, "lager_b": 6,
+                "einzellasten": [{"kraft": 10, "position": 2, "winkel": 30}],
+                "momente": [{"moment": 4, "position": 3}]}],
     schwerpunkt: [{"teilflaechen": [
         {"typ": "rechteck", "x": 0, "y": 0, "breite": 4, "hoehe": 2, "aussparung": False},
         {"typ": "dreieck", "x1": 0, "y1": 2, "x2": 4, "y2": 2, "x3": 2, "y3": 5, "aussparung": False},
         {"typ": "kreis", "x": 2, "y": 1, "radius": 0.5, "aussparung": True}]}],
     reibung: [{"aufgabe": "schiefe_ebene", "masse": 10, "winkel": 25, "mu0": 0.3},
+              {"aufgabe": "schiefe_ebene_kraft", "masse": 10, "winkel": 25, "mu0": 0.3, "kraftrichtung": "parallel"},
+              {"aufgabe": "schiefe_ebene_kraft", "masse": 10, "winkel": 25, "mu0": 0.3, "kraftrichtung": "waagerecht"},
               {"aufgabe": "seilreibung", "mu": 0.3, "umschlingung": 180, "bekannt": "S2", "kraft": 100}],
 }
 

@@ -90,6 +90,62 @@ def auflager_pruefung(n):
                 melde("Auflager", f"Rechenweg zeigt {name}={anz[name]} nicht: {text[-120:]}")
     return maxrel
 
+# Auflager mit schrägen Einzelkräften und Einzelmomenten (Erweiterung)
+def auflager_erweiterung_pruefung(n):
+    maxrel = 0
+    for _ in range(n):
+        laenge = d2(1, 20)
+        xa = F(zufall.randint(0, int(laenge * 100) // 2), 100)
+        xb = F(zufall.randint(int(laenge * 100) // 2 + 1, int(laenge * 100)), 100)
+        if xb - xa < laenge * F(5, 1000):
+            continue
+        einzel, momente = [], []
+        for _ in range(zufall.randint(1, 3)):
+            einzel.append((d2(-30, 30), F(zufall.randint(0, int(laenge * 100)), 100), F(zufall.randint(0, 1800), 10)))
+        for _ in range(zufall.randint(0, 2)):
+            momente.append((d2(-40, 40), F(zufall.randint(0, int(laenge * 100)), 100)))
+        daten = {"laenge": als_float_text(laenge), "lager_a": als_float_text(xa), "lager_b": als_float_text(xb),
+                 "einzellasten": [{"kraft": als_float_text(k), "position": als_float_text(p), "winkel": als_float_text(w)} for k, p, w in einzel],
+                 "momente": [{"moment": als_float_text(m), "position": als_float_text(p)} for m, p in momente]}
+        # Sollwerte mit hoher Genauigkeit; 0° und 180° sind exakt waagerecht
+        def mpf(x):
+            return mp.mpf(x.numerator) / x.denominator
+        fy = []
+        fx = mp.mpf(0)
+        for k, p, w in einzel:
+            wi = mp.radians(mpf(w))
+            sinus = mp.mpf(0) if w in (0, 180) else mp.sin(wi)
+            cosinus = mp.mpf(0) if w == 90 else mp.cos(wi)
+            fy.append((mpf(k) * sinus, mpf(p)))
+            fx += mpf(k) * cosinus
+        moment = sum(f * (p - mpf(xa)) for f, p in fy) + sum(mpf(m) for m, _ in momente)
+        B = moment / mpf(xb - xa)
+        A = sum(f for f, _ in fy) - B
+        erg = auflager.ermittle_ergebnis_bd1(daten)
+        if not erg["ok"]:
+            melde("Auflager+", f"unerwartet Fehler {erg['fehler']} bei {daten}")
+            continue
+        w = {e["name"]: e["wert"] for e in erg["ergebnisse"]}
+        soll = {"A": A, "B": B}
+        if any(wi != 90 for _, _, wi in einzel):
+            soll["A_H"] = -fx
+        elif "A_H" in w:
+            melde("Auflager+", f"A_H ohne schräge Last {daten}")
+        if set(w) != set(soll):
+            melde("Auflager+", f"Ergebnisse {sorted(w)} statt {sorted(soll)} bei {daten}")
+            continue
+        for name, s in soll.items():
+            d = abs(mp.mpf(w[name]) - s) / max(abs(s), mp.mpf(1))
+            maxrel = max(maxrel, d)
+            if d > 1e-12:
+                melde("Auflager+", f"{name}: ist {w[name]} soll {mp.nstr(s, 15)} bei {daten}")
+        # Rechenweg zeigt die Anzeigewerte
+        text = " ".join(str(s.get("ergebnis", "")) for s in auflager.ermittle_rechenweg_bd1(daten))
+        for e in erg["ergebnisse"]:
+            if e["anzeige"] not in text:
+                melde("Auflager+", f"Rechenweg zeigt {e['name']}={e['anzeige']} nicht bei {daten}")
+    return maxrel
+
 # Übung: Aufgabe lösen und Antwort prüfen
 def uebung_pruefung(n):
     for seed in range(n):
@@ -222,6 +278,43 @@ def reibung_pruefung(n):
             melde("Reibung", f"Status {status}, erwartet {erwartet} bei {daten}")
         if erg["extra"]["grenzfall"] and status != "haftet":
             melde("Reibung", f"Grenzfall ohne haftet {daten}")
+    # Schiefe Ebene mit Kraft F (beide Richtungen), Sollwerte aus den Winkelfunktionen
+    for _ in range(n):
+        m = d2(1, 500); alpha = F(zufall.randint(0, 900), 10); mu0 = d2(0, 3)
+        richtung = zufall.choice(["parallel", "waagerecht"])
+        daten = {"aufgabe": "schiefe_ebene_kraft", "masse": als_float_text(m), "winkel": als_float_text(alpha),
+                 "mu0": als_float_text(mu0), "kraftrichtung": richtung}
+        erg = reibung.ermittle_ergebnis_bd1(daten)
+        mm = mp.mpf(m.numerator) / m.denominator
+        a = mp.radians(mp.mpf(alpha.numerator) / alpha.denominator)
+        mm0 = mp.mpf(mu0.numerator) / mu0.denominator
+        gg = mm * g
+        cosa = mp.cos(a) if alpha != 90 else mp.mpf(0)
+        zmax = gg * (mp.sin(a) + mm0 * cosa)
+        zmin = gg * (mp.sin(a) - mm0 * cosa)
+        if richtung == "parallel":
+            nmax = nmin = mp.mpf(1)
+        else:
+            nmax = cosa - mm0 * mp.sin(a)
+            nmin = cosa + mm0 * mp.sin(a)
+        if nmin == 0:
+            # 90° und mu0 = 0 mit waagerechter Kraft: muss abgelehnt werden
+            if erg["ok"]:
+                melde("Reibung", f"Kraft: Fehler erwartet bei {daten}")
+            continue
+        if not erg["ok"]:
+            melde("Reibung", f"Kraft unerwartet Fehler {erg['fehler']} {daten}"); continue
+        soll = {"kraft_min": max(mp.mpf(0), zmin / nmin)}
+        if nmax > mp.mpf("1e-9"):
+            soll["kraft_max"] = zmax / nmax
+        w = {e["name"]: e["wert"] for e in erg["ergebnisse"]}
+        if set(w) != set(soll):
+            melde("Reibung", f"Kraft: Ergebnisse {sorted(w)}, erwartet {sorted(soll)} bei {daten}"); continue
+        for name, s in soll.items():
+            d = abs(mp.mpf(w[name]) - s) / max(abs(s), mp.mpf(1))
+            maxfehler = max(maxfehler, d)
+            if d > 1e-12:
+                melde("Reibung", f"{name}: ist {w[name]} soll {mp.nstr(s, 15)} {daten}")
     # Seilreibung
     for _ in range(n):
         mu = d2(0, 2); phi = F(zufall.randint(0, 7200), 10); kraft = d2(1, 1000)
@@ -243,6 +336,7 @@ def reibung_pruefung(n):
 
 n = int(sys.argv[2])
 print("Auflager max. rel. Abweichung:", auflager_pruefung(n))
+print("Auflager (schräg, Momente) max. rel. Abweichung:", mp.nstr(auflager_erweiterung_pruefung(n), 3))
 uebung_pruefung(3000)
 print("Schwerpunkt max. rel. Abweichung:", mp.nstr(schwerpunkt_pruefung(n), 3))
 print("Reibung max. rel. Abweichung:", mp.nstr(reibung_pruefung(n), 3))
