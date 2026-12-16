@@ -931,6 +931,39 @@ def test_schwerpunkt_handrechnung():
         vergleiche(fall, "y_s", soll_y, werte["y_s"])
 
 
+def test_schwerpunkt_handrechnung_hausuebung():
+    # Handrechnung aus der Hausübung (Fantasiequerschnitt, vier Teilflächen,
+    # Rechenweg als Anlage A2). Gegeben: a1 = 1,40; a2 = 0,77; a3 = 0,32;
+    # a4 = 2,8; b1 = 1,40; b2 = 3,1; b3 = 0,38; b4 = 1,7; b5 = 4,0 (alle in m).
+    # Die von Hand gerechneten Ergebnisse stehen auf Millimeter gerundet
+    # auf dem Blatt (x_s = 5,423 m, y_s = 2,693 m); darum gilt hier die
+    # Toleranz von einem halben Millimeter statt TEST_TOLERANZ.
+    a1, a2, a3, a4 = 1.40, 0.77, 0.32, 2.8
+    b1, b2, b3, b4, b5 = 1.40, 3.1, 0.38, 1.7, 4.0
+    breite = b5 + 2 * b2
+    hoehe = a1 + a2
+    daten = sp_daten(
+        # Teilfläche 1: Rechteck b1 x (a1 + a2) am Ursprung
+        sp_rechteck(0, 0, b1, hoehe),
+        # Teilfläche 2: Streifen der Breite b5 + 2 b2 und der Höhe a3
+        sp_rechteck(0, hoehe, breite, a3),
+        # Teilfläche 3: Dreieck mit Grundseite 2 b2 und Höhe a4
+        sp_dreieck(b5, hoehe + a3, breite, hoehe + a3,
+                   b5 + b2, hoehe + a3 + a4),
+        # Teilfläche 4: Rechteck b3 x a2 unter dem Streifen
+        sp_rechteck(breite - b4 - b3, a1, b3, a2))
+    ergebnis = schwerpunkt.ermittle_ergebnis_bd1(daten)
+    assert ergebnis["ok"] is True
+    werte = werte_von(ergebnis)
+    # Sollwerte laut Handrechnung (Summe der Teilflächen 15,2746 m²)
+    soll = {"A": 15.2746, "x_s": 5.423, "y_s": 2.693}
+    for name in ("A", "x_s", "y_s"):
+        abweichung = abs(werte[name] - soll[name])
+        print(f"      H-Schwerpunkt: {name}  Soll {soll[name]:.6f}  "
+              f"Ist {werte[name]:.6f}  Abweichung {abweichung:.1e}")
+        assert abweichung <= 5e-4, f"{name} weicht ab"
+
+
 def test_schwerpunkt_lehrbuchbeispiel():
     # Quelle: Gross, D.; Hauger, W.; Schröder, J.; Wall, W. A.: Technische Mechanik 1, Statik. 14. Aufl., Springer Vieweg, Berlin 2019,
     # Beispiel 4.7 (gleichschenkliges Dreieck mit Kreisloch), S. 105 f.
@@ -2350,6 +2383,7 @@ ALLE_TESTS = [
     test_auflager_invarianten,
     # Schwerpunkt
     test_schwerpunkt_handrechnung,
+    test_schwerpunkt_handrechnung_hausuebung,
     test_schwerpunkt_lehrbuchbeispiel,
     test_schwerpunkt_gegenprobe_gauss,
     test_schwerpunkt_umlaufsinn_und_reihenfolge,

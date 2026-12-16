@@ -95,7 +95,7 @@ Rechenweg:
 
 **Tabelle 4:** Testfall S3, Rechteck mit Dreieck.
 
-Handrechnung als Foto: *Anlage A2 (noch einfügen)*
+Handrechnung als Foto: für einen größeren Fall mit vier Teilflächen siehe Abschnitt 3.4 (Anlage A2).
 
 ### 3.2 Testfall 2: Beispiel aus Vorlesung oder Lehrbuch
 
@@ -141,6 +141,40 @@ Eingaben: Dreieck mit den Punkten (0|0), (8|0), (4|6) (Grundseite a = 8 m, Höhe
 | S9 Vollkreis | y_s | -1,0000 m | -1,0000 m | 0 m | 0 % |
 
 **Tabelle 6:** Weitere Fälle mit L-Form, Kreisloch, negativen Koordinaten, Dreieck im Uhrzeigersinn und Vollkreis. Aussparungen zählen mit negativer Fläche.
+
+### 3.4 Handrechnung zu einem Querschnitt mit vier Teilflächen (Anlage A2)
+
+Aufgabe: Fantasiequerschnitt aus einer Hausübung zur Technischen Mechanik. Der Querschnitt besteht aus einem Rechteck (Teilfläche 1), einem langen Streifen (Teilfläche 2), einem Dreieck (Teilfläche 3) und einem kleinen Rechteck unter dem Streifen (Teilfläche 4). Maße in m: a₁ = 1,40; a₂ = 0,77; a₃ = 0,32; a₄ = 2,8; b₁ = 1,40; b₂ = 3,1; b₃ = 0,38; b₄ = 1,7; b₅ = 4,0. Der Ursprung liegt links unten.
+
+Teilflächen (von Hand gerechnet, Anlage A2):
+
+| i | x_si in m | y_si in m | A_i in m² | x_si · A_i in m³ | y_si · A_i in m³ |
+|---|---|---|---|---|---|
+| 1 | 0,70 | 1,085 | 3,038 | 2,1266 | 3,29623 |
+| 2 | 5,10 | 2,33 | 3,264 | 16,6464 | 7,60512 |
+| 3 | 7,10 | 3,4233 | 8,680 | 61,628 | 29,7145 |
+| 4 | 8,31 | 1,785 | 0,2926 | 2,431506 | 0,522291 |
+| Σ | | | 15,2746 | 82,832506 | 41,138141 |
+
+Gesamtschwerpunkt von Hand: x_s = 82,832506 / 15,2746 = 5,4229 m, gerundet 5,423 m; y_s = 41,138141 / 15,2746 = 2,6932 m, gerundet 2,693 m.
+
+| Größe | Soll (Handrechnung) | Ist | Abweichung (absolut) | Abweichung (relativ) |
+|---|---|---|---|---|
+| A | 15,2746 m² | 15,2746 m² | 1,8·10⁻¹⁵ m² | 1,2·10⁻¹⁴ % |
+| x_s | 5,423 m | 5,4229 m | 1,1·10⁻⁴ m | 2,0·10⁻³ % |
+| y_s | 2,693 m | 2,6932 m | 2,4·10⁻⁴ m | 8,9·10⁻³ % |
+
+**Tabelle 6a:** Handrechnung zum Querschnitt mit vier Teilflächen. Die Sollwerte von x_s und y_s stehen auf dem Blatt auf Millimeter gerundet; die Abweichung ist die Rundung. Der Test `test_schwerpunkt_handrechnung_hausuebung` führt den Fall ohne Oberfläche aus und prüft mit einer Toleranz von 0,5 mm.
+
+Handrechnung als Foto (Skizze mit Maßen und Teilflächen, danach der Rechenweg):
+
+![Abbildung A2.1: Skizze des Querschnitts mit Maßen und Teilflächen](abbildungen/handrechnung-schwerpunkt-1-skizze.png)
+
+**Abbildung A2.1:** Skizze des Querschnitts (Handskizze, 1 cm ≙ 1 m).
+
+![Abbildung A2.2: Rechenweg mit Tabelle und Formeln der Teilflächen](abbildungen/handrechnung-schwerpunkt-2-rechnung.png)
+
+**Abbildung A2.2:** Rechenweg von Hand: Maße, Tabelle der Teilflächen, Formeln und Gesamtschwerpunkt.
 
 Zusätzlich prüft `test_themen.py`, dass der Schwerpunkt unabhängig von Reihenfolge der Teilflächen und Umlaufsinn des Dreiecks gleich bleibt, und vergleicht die Dreiecksfläche mit einer zweiten, unabhängigen Berechnung (Gauß'sche Flächenformel).
 
